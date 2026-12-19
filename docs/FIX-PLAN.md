@@ -18,8 +18,8 @@ Do not merge to `main`, cut a signed release, publish, or install anything on Ha
 Redaction only exists in the EmbedPDF editor (`src/js/utils/pdf-editor.ts`). EmbedPDF's PDFium build has
 `EPDFText_RedactInQuads` / `EPDFPage_ApplyRedactions`, but nobody has checked the output yet.
 
-1. Install Playwright + Chromium on the cloud machine (ask Harold first: `scripts/check-offline.mjs` names it,
-   and project-listed installs need his yes).
+1. Install Playwright + Chromium on the cloud machine. Harold approved this on 19 Dec 2026 ("Install Playwright"),
+   for the session's own cloud machine only; nothing goes on his phone or PC. Wait for his go after the credit reset.
 2. Script: open the built app, load a generated PDF containing `SECRET-123` (text) and an image, mark an area
    redaction and a text redaction, then save via the app's save path.
 3. Check the saved file with pdf.js `getTextContent()` and by searching decoded content streams: `SECRET-123`
