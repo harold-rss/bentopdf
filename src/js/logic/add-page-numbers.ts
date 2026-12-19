@@ -2,7 +2,7 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, hexToRgb } from '../utils/helpers.js';
 import { state } from '../state.js';
 
-import { rgb, StandardFonts } from 'pdf-lib';
+import { rgb, StandardFonts, PDFDocument } from 'pdf-lib';
 
 export async function addPageNumbers() {
     showLoader('Adding page numbers...');
@@ -17,9 +17,11 @@ export async function addPageNumbers() {
         const colorHex = document.getElementById('text-color').value;
         const textColor = hexToRgb(colorHex);
 
-        const pages = state.pdfDoc.getPages();
+        // Work on a copy, so pressing the button again starts from the original.
+        const doc = await PDFDocument.load(await state.pdfDoc.save());
+        const pages = doc.getPages();
         const totalPages = pages.length;
-        const helveticaFont = await state.pdfDoc.embedFont(StandardFonts.Helvetica);
+        const helveticaFont = await doc.embedFont(StandardFonts.Helvetica);
 
         for (let i = 0; i < totalPages; i++) {
             const page = pages[i];
@@ -89,8 +91,8 @@ export async function addPageNumbers() {
             });
         }
 
-        const newPdfBytes = await state.pdfDoc.save();
-        downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'paginated.pdf');
+        const newPdfBytes = await doc.save();
+        downloadFile(new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }), 'paginated.pdf');
         showAlert('Success', 'Page numbers added successfully!');
     } catch (e) {
         console.error(e);

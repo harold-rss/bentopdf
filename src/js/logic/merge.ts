@@ -12,7 +12,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 const mergeState = {
-    pdfDocs: {},
+    // Keyed by the File itself, so two files with the same name stay apart.
+    pdfDocs: new Map<File, any>(),
     activeMode: 'file',
     sortableInstances: {},
     isRendering: false,
@@ -122,15 +123,15 @@ async function renderPageMergeThumbnails() {
 
     let currentPageNumber = 0;
     let totalPages = state.files.reduce((sum, file) => {
-        const pdfDoc = mergeState.pdfDocs[file.name];
+        const pdfDoc = mergeState.pdfDocs.get(file);
         return sum + (pdfDoc ? pdfDoc.getPageCount() : 0);
     }, 0);
 
     try {
         const thumbnailsHTML = [];
 
-        for (const file of state.files) {
-            const pdfDoc = mergeState.pdfDocs[file.name];
+        for (const [fileIndex, file] of (state.files as File[]).entries()) {
+            const pdfDoc = mergeState.pdfDocs.get(file);
             if (!pdfDoc) continue;
 
             const pdfData = await pdfDoc.save();
@@ -153,7 +154,7 @@ async function renderPageMergeThumbnails() {
 
                 const wrapper = document.createElement('div');
                 wrapper.className = 'page-thumbnail relative cursor-move flex flex-col items-center gap-1 p-2 border-2 border-gray-600 hover:border-indigo-500 rounded-lg bg-gray-700 transition-colors';
-                wrapper.dataset.fileName = file.name;
+                wrapper.dataset.fileIndex = String(fileIndex);
                 wrapper.dataset.pageIndex = (i - 1).toString();
 
                 const imgContainer = document.createElement('div');
@@ -202,24 +203,20 @@ export async function merge() {
 
         if (mergeState.activeMode === 'file') {
             const fileList = document.getElementById('file-list');
-            const sortedFiles = Array.from(fileList.children).map(li => {
-                // @ts-expect-error TS(2339) FIXME: Property 'dataset' does not exist on type 'Element... Remove this comment to see the full error message
-                return state.files.find(f => f.name === li.dataset.fileName);
-            }).filter(Boolean);
-
-            for (const file of sortedFiles) {
-                const safeFileName = file.name.replace(/[^a-zA-Z0-9]/g, '_');
-                const rangeInput = document.getElementById(`range-${safeFileName}`);
-                if (!rangeInput) continue;
-
-                // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-                const rangeInputValue = rangeInput.value;
-                const sourcePdf = mergeState.pdfDocs[file.name];
+            for (const li of Array.from(fileList.children) as HTMLElement[]) {
+                const file = (state.files as File[])[Number(li.dataset.fileIndex)];
+                const sourcePdf = file && mergeState.pdfDocs.get(file);
                 if (!sourcePdf) continue;
 
+                const rangeInput = li.querySelector('input') as HTMLInputElement | null;
+                const rangeInputValue = rangeInput?.value ?? '';
                 const totalPages = sourcePdf.getPageCount();
                 const pageIndices = parsePageRanges(rangeInputValue, totalPages);
 
+                if (rangeInputValue.trim() && pageIndices.length === 0) {
+                    showAlert('Invalid Range', `No valid pages in "${rangeInputValue}" for ${file.name} (it has ${totalPages} pages).`);
+                    return;
+                }
                 const indicesToCopy = pageIndices.length > 0 ? pageIndices : sourcePdf.getPageIndices();
                 const copiedPages = await newPdfDoc.copyPages(sourcePdf, indicesToCopy);
                 copiedPages.forEach((page: any) => newPdfDoc.addPage(page));
@@ -230,12 +227,9 @@ export async function merge() {
             const pageElements = Array.from(pageContainer.children);
 
             for (const el of pageElements) {
-                // @ts-expect-error TS(2339) FIXME: Property 'dataset' does not exist on type 'Element... Remove this comment to see the full error message
-                const fileName = el.dataset.fileName;
-                // @ts-expect-error TS(2339) FIXME: Property 'dataset' does not exist on type 'Element... Remove this comment to see the full error message
-                const pageIndex = parseInt(el.dataset.pageIndex, 10);
-
-                const sourcePdf = mergeState.pdfDocs[fileName];
+                const file = (state.files as File[])[Number((el as HTMLElement).dataset.fileIndex)];
+                const pageIndex = parseInt((el as HTMLElement).dataset.pageIndex, 10);
+                const sourcePdf = file && mergeState.pdfDocs.get(file);
                 if (sourcePdf && !isNaN(pageIndex)) {
                     const [copiedPage] = await newPdfDoc.copyPages(sourcePdf, [pageIndex]);
                     newPdfDoc.addPage(copiedPage);
@@ -264,12 +258,22 @@ export async function setupMergeTool() {
 
     showLoader('Loading PDF documents...');
     try {
-        for (const file of state.files) {
-            if (!mergeState.pdfDocs[file.name]) {
+        // Drop documents for files that are no longer in the list.
+        for (const file of Array.from(mergeState.pdfDocs.keys())) {
+            if (!(state.files as File[]).includes(file)) mergeState.pdfDocs.delete(file);
+        }
+        for (const file of state.files as File[]) {
+            if (!mergeState.pdfDocs.has(file)) {
                 const pdfBytes = await readFileAsArrayBuffer(file);
-                mergeState.pdfDocs[file.name] = await PDFLibDocument.load(pdfBytes as ArrayBuffer, {
+                const doc = await PDFLibDocument.load(pdfBytes as ArrayBuffer, {
                     ignoreEncryption: true
                 });
+                // Copying pages out of an encrypted file gives blank or garbled pages.
+                if (doc.isEncrypted) {
+                    showAlert('Encrypted PDF', `${file.name} is password-protected. Use the Decrypt tool first, then merge.`);
+                    return;
+                }
+                mergeState.pdfDocs.set(file, doc);
             }
         }
     } catch (error) {
@@ -287,14 +291,13 @@ export async function setupMergeTool() {
     const fileList = document.getElementById('file-list');
 
    fileList.textContent = ''; // Clear list safely
-    (state.files as File[]).forEach(f => {
-        const doc = mergeState.pdfDocs[f.name];
+    (state.files as File[]).forEach((f, fileIndex) => {
+        const doc = mergeState.pdfDocs.get(f);
         const pageCount = doc ? doc.getPageCount() : 'N/A';
-        const safeFileName = f.name.replace(/[^a-zA-Z0-9]/g, '_');
 
         const li = document.createElement('li');
         li.className = 'bg-gray-700 p-3 rounded-lg border border-gray-600 hover:border-indigo-500 transition-colors';
-        li.dataset.fileName = f.name;
+        li.dataset.fileIndex = String(fileIndex);
 
         const mainDiv = document.createElement('div');
         mainDiv.className = 'flex items-center justify-between';
@@ -314,13 +317,13 @@ export async function setupMergeTool() {
         rangeDiv.className = 'mt-2';
 
         const label = document.createElement('label');
-        label.htmlFor = `range-${safeFileName}`;
+        label.htmlFor = `range-${fileIndex}`;
         label.className = 'text-xs text-gray-400';
         label.textContent = `Pages (e.g., 1-3, 5) - Total: ${pageCount}`;
 
         const input = document.createElement('input');
         input.type = 'text';
-        input.id = `range-${safeFileName}`;
+        input.id = `range-${fileIndex}`;
         input.className = 'w-full bg-gray-800 border border-gray-600 text-white rounded-md p-2 text-sm mt-1 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors';
         input.placeholder = 'Leave blank for all pages';
 

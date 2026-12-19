@@ -67,6 +67,14 @@ export function closePdfEditor() {
 export async function getEditorPdfBytes(): Promise<ArrayBuffer | null> {
     if (!current) return null;
     const registry = await current.registry;
+    // Redactions marked but not yet applied are only boxes drawn over the
+    // text; the text itself is still in the file. Apply them before saving,
+    // so a marked redaction never leaves the app unapplied.
+    const redaction = capability(registry, 'redaction');
+    if (redaction?.getState?.()?.pendingCount > 0) {
+        const applied = await redaction.commitAllPending().toPromise();
+        if (applied === false) throw new Error('Could not apply the marked redactions.');
+    }
     const annotations = capability(registry, 'annotation');
     // Write pending annotation changes into the document first.
     if (annotations?.commit) await annotations.commit().toPromise();

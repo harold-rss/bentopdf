@@ -50,11 +50,13 @@ export async function addWatermark() {
     showLoader('Adding watermark...');
 
     try {
-        const pages = state.pdfDoc.getPages();
+        // Work on a copy, so pressing the button again starts from the original.
+        const doc = await PDFLibDocument.load(await state.pdfDoc.save());
+        const pages = doc.getPages();
         let watermarkAsset = null;
 
         if (watermarkType === 'text') {
-            watermarkAsset = await state.pdfDoc.embedFont(StandardFonts.Helvetica);
+            watermarkAsset = await doc.embedFont(StandardFonts.Helvetica);
         } else { // 'image'
             // @ts-expect-error TS(2339) FIXME: Property 'files' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
             const imageFile = document.getElementById('image-watermark-input').files[0];
@@ -62,9 +64,9 @@ export async function addWatermark() {
             
             const imageBytes = await readFileAsArrayBuffer(imageFile);
             if (imageFile.type === 'image/png') {
-                watermarkAsset = await state.pdfDoc.embedPng(imageBytes);
+                watermarkAsset = await doc.embedPng(imageBytes as ArrayBuffer);
             } else if (imageFile.type === 'image/jpeg') {
-                watermarkAsset = await state.pdfDoc.embedJpg(imageBytes);
+                watermarkAsset = await doc.embedJpg(imageBytes as ArrayBuffer);
             } else {
                 throw new Error('Unsupported Image. Please use a PNG or JPG for the watermark.');
             }
@@ -120,8 +122,8 @@ export async function addWatermark() {
             }
         }
 
-        const newPdfBytes = await state.pdfDoc.save();
-        downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'watermarked.pdf');
+        const newPdfBytes = await doc.save();
+        downloadFile(new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }), 'watermarked.pdf');
 
     } catch (e) {
         console.error(e);

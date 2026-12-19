@@ -61,6 +61,10 @@ export async function editMetadata() {
             }
         });
         
+        // Old XMP metadata would still show the previous title and author in
+        // viewers that prefer it, so drop it; the Info dictionary now holds
+        // the edited values.
+        state.pdfDoc.catalog.delete(PDFName.of('Metadata'));
         const newPdfBytes = await state.pdfDoc.save();
         downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'metadata-edited.pdf');
 

@@ -15,8 +15,10 @@ export function setupHeaderFooterUI() {
 export async function addHeaderFooter() {
     showLoader('Adding header & footer...');
     try {
-        const helveticaFont = await state.pdfDoc.embedFont(StandardFonts.Helvetica);
-        const allPages = state.pdfDoc.getPages();
+        // Work on a copy, so pressing the button again starts from the original.
+        const doc = await PDFLibDocument.load(await state.pdfDoc.save());
+        const helveticaFont = await doc.embedFont(StandardFonts.Helvetica);
+        const allPages = doc.getPages();
         const totalPages = allPages.length;
         const margin = 40;
 
@@ -89,8 +91,8 @@ export async function addHeaderFooter() {
             if (processedTexts.footerRight) page.drawText(processedTexts.footerRight, { ...drawOptions, x: width - margin - helveticaFont.widthOfTextAtSize(processedTexts.footerRight, fontSize), y: margin });
         }
 
-        const newPdfBytes = await state.pdfDoc.save();
-        downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'header-footer-added.pdf');
+        const newPdfBytes = await doc.save();
+        downloadFile(new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }), 'header-footer-added.pdf');
 
     } catch (e) {
         console.error(e);
