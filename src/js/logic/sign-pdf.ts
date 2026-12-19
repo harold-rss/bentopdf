@@ -2,6 +2,7 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile } from '../utils/helpers.js';
 import { state } from '../state.js';
 import html2canvas from 'html2canvas';
+import { PDFDocument } from 'pdf-lib';
 
 const signState = {
     pdf: null, canvas: null, context: null, pageRendering: false,
@@ -301,6 +302,17 @@ function setupPlacementListeners() {
 
 export async function setupSignTool() {
     document.getElementById('signature-editor').classList.remove('hidden');
+
+    // Start clean for each PDF: placements from the previous file would
+    // otherwise be stamped onto this one, or point past its last page.
+    signState.placedSignatures = [];
+    signState.activeSignature = null;
+    signState.currentPageNum = 1;
+    signState.scale = 1.0;
+    signState.interactionMode = 'none';
+    signState.draggedSigId = null;
+    signState.hoveredSigId = null;
+    signState.resizeHandle = null;
     
     signState.canvas = document.getElementById('canvas-sign');
     signState.context = signState.canvas.getContext('2d');
@@ -386,27 +398,32 @@ export async function applyAndSaveSignatures() {
     }
     showLoader('Applying signatures...');
     try {
-        const pages = state.pdfDoc.getPages();
+        // Work on a copy, so pressing Save again doesn't stamp twice.
+        const doc = await PDFDocument.load(await state.pdfDoc.save());
+        const pages = doc.getPages();
         for (const sig of signState.placedSignatures) {
             const page = pages[sig.pageIndex];
-            const originalPageSize = page.getSize();
+            if (!page) continue;
             const pngBytes = await fetch(sig.image.src).then(res => res.arrayBuffer());
-            const pngImage = await state.pdfDoc.embedPng(pngBytes);
-            
+            const pngImage = await doc.embedPng(pngBytes);
+
+            // Map the placed box through the page's own viewport, which
+            // accounts for the page's origin (MediaBox/CropBox offsets).
             const renderedPage = await signState.pdf.getPage(sig.pageIndex + 1);
-            const renderedViewport = renderedPage.getViewport({ scale: signState.scale });
-            const scaleRatio = originalPageSize.width / renderedViewport.width;
+            const viewport = renderedPage.getViewport({ scale: signState.scale });
+            const [ax, ay] = viewport.convertToPdfPoint(sig.x, sig.y);
+            const [bx, by] = viewport.convertToPdfPoint(sig.x + sig.width, sig.y + sig.height);
 
             page.drawImage(pngImage, {
-                x: sig.x * scaleRatio,
-                y: originalPageSize.height - (sig.y * scaleRatio) - (sig.height * scaleRatio),
-                width: sig.width * scaleRatio,
-                height: sig.height * scaleRatio,
+                x: Math.min(ax, bx),
+                y: Math.min(ay, by),
+                width: Math.abs(bx - ax),
+                height: Math.abs(by - ay),
             });
         }
-        
-        const newPdfBytes = await state.pdfDoc.save();
-        downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'signed.pdf');
+
+        const newPdfBytes = await doc.save();
+        downloadFile(new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }), 'signed.pdf');
     } catch (e) {
         console.error(e);
         showAlert('Error', 'Failed to apply signatures.');
