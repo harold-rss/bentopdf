@@ -13,6 +13,15 @@ Do not merge to `main`, cut a signed release, publish, or install anything on Ha
   encrypted inputs, bad ranges), Remove/Edit Metadata (XMP), repeat-press stacking in Rotate, Page numbers,
   Watermark, Header/footer, editor Save applies pending redactions, removed unused `redact.ts`.
 
+## Update 19 Dec, evening
+
+- Done in commit 1858f72: Sign tool resets placements for each PDF, maps the box through the page viewport
+  (fixes MediaBox/CropBox offsets), and works on a copy. Signatures on 90/270° pages are placed in the right
+  spot but the image is not yet rotated to match: still open.
+- Playwright installed from npm, but its Chromium download was refused by this cloud session's network
+  settings, so no browser tests or screenshots yet. Ask Harold to allow the browser download host, or use a
+  session whose environment already has a Chromium (check `~/.cache/ms-playwright` or `which chromium`).
+
 ## Phase 1: prove redaction really removes content (highest risk for a contract app)
 
 Redaction only exists in the EmbedPDF editor (`src/js/utils/pdf-editor.ts`). EmbedPDF's PDFium build has
