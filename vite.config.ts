@@ -79,6 +79,38 @@ const ocrLanguages = existsSync(ocrDataDir)
     )
   : [];
 
+// ---------------------------------------------------------------------------
+// Editor simplification (Harold's rule: simple and clear)
+// ---------------------------------------------------------------------------
+
+// The editor's annotation style panel offers a "Blend mode" menu that most
+// people never need. Remove it from the panel; highlights keep their
+// built-in Multiply blend (so text under them stays readable) and everything
+// else stays Normal. The build fails if the editor library changes shape, so
+// an upgrade can't silently bring the menu back.
+function removeBlendModeMenuPlugin(): Plugin {
+  const edits: [string, string, number][] = [
+    ['"opacity","blendMode"]', '"opacity"]', 4],
+    ['"strokeWidth","blendMode","rotation"]', '"strokeWidth","rotation"]', 1],
+  ];
+  return {
+    name: 'bentopdf-remove-blend-mode-menu',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/@embedpdf[\\/]snippet[\\/]dist[\\/]embedpdf-[^\\/]*\.js$/.test(id)) return null;
+      let out = code;
+      for (const [from, to, expected] of edits) {
+        const found = out.split(from).length - 1;
+        if (found !== expected) {
+          throw new Error(`Blend mode removal: expected ${expected} of ${from} in ${id}, found ${found}. Update vite.config.ts for the new editor version.`);
+        }
+        out = out.split(from).join(to);
+      }
+      return { code: out, map: null };
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __OCR_LANGS__: JSON.stringify(ocrLanguages),
@@ -90,6 +122,7 @@ export default defineConfig({
     headers: { 'Content-Security-Policy': contentSecurityPolicy },
   },
   plugins: [
+    removeBlendModeMenuPlugin(),
     contentSecurityPolicyPlugin(),
     ocrLanguageDataPlugin(),
     // Serve the OCR worker, engine and language data from the app itself.
@@ -125,6 +158,8 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ['pdfkit', 'blob-stream'],
+    // Not pre-bundled, so removeBlendModeMenuPlugin also applies in `npm run dev`.
+    exclude: ['@embedpdf/snippet'],
   },
   build: {
     rollupOptions: {

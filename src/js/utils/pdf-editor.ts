@@ -21,6 +21,9 @@ export function openPdfEditor(target: HTMLElement, src: string) {
         fontFallback: null,
         // Default is a stamp library on jsDelivr.
         stamp: { manifests: [] },
+        // The comments (who did what) toggle leaves the top toolbar; comments
+        // get a tab in the side panel instead (see simplifyEditor).
+        disabledCategories: ['panel-comment'],
         // Defaults are Google Fonts stylesheets. These families are already
         // loaded by the app's own stylesheet.
         fonts: {
@@ -35,7 +38,10 @@ export function openPdfEditor(target: HTMLElement, src: string) {
         },
     });
     current = container ?? null;
-    if (container) watchForChanges(container);
+    if (container) {
+        watchForChanges(container);
+        simplifyEditor(container, target);
+    }
     return container;
 }
 
@@ -55,6 +61,94 @@ async function watchForChanges(container: any) {
         capability(registry, 'form')?.onFieldValueChange?.(changed);
         guardDownload(registry);
         window.dispatchEvent(new CustomEvent('pdf-editor:ready'));
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+// Harold's rule for this app: simple and clear. These changes make the editor
+// easier to get out of and less crowded:
+// - Escape or right-click leaves any tool (clicking the tool again already does).
+// - Only one tool is active at a time: picking a drawing tool closes the
+//   Signature and Rubber stamp panels, and opening those panels ends the
+//   drawing tool.
+// - Comments (who did what) are a tab in the left side panel, next to
+//   Thumbnails and Outline, instead of a button in the top toolbar.
+const TOOL_PANELS = ['signature-panel', 'rubber-stamp-panel'];
+
+async function simplifyEditor(container: any, target: HTMLElement) {
+    try {
+        const registry = await container.registry;
+        if (current !== container) return;
+        const annotation = capability(registry, 'annotation');
+        const ui = capability(registry, 'ui');
+        const commands = capability(registry, 'commands');
+        const documents = capability(registry, 'document-manager');
+        const activeDoc = () => documents?.getActiveDocumentId?.() ?? null;
+        const uiScope = () => {
+            const id = activeDoc();
+            return id && ui?.forDocument ? ui.forDocument(id) : null;
+        };
+
+        const anythingActive = () =>
+            !!annotation?.getActiveTool?.() ||
+            !!capability(registry, 'redaction')?.isRedactActive?.() ||
+            !!capability(registry, 'capture')?.isMarqueeCaptureActive?.() ||
+            TOOL_PANELS.includes(uiScope()?.getActiveSidebar?.('left', 'main') ?? '');
+
+        const leaveAllModes = () => {
+            annotation?.setActiveTool?.(null);
+            capability(registry, 'redaction')?.endRedact?.();
+            const captureTool = capability(registry, 'capture');
+            if (captureTool?.isMarqueeCaptureActive?.()) captureTool.disableMarqueeCapture?.();
+            const scope = uiScope();
+            if (TOOL_PANELS.includes(scope?.getActiveSidebar?.('left', 'main') ?? '')) scope.closeSidebarSlot('left', 'main');
+            capability(registry, 'interaction-manager')?.activateDefaultMode?.();
+        };
+
+        // Escape leaves the tool; it still closes menus and dialogs first.
+        target.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || current !== container) return;
+            if (uiScope()?.isModalOpen?.() || (uiScope()?.getOpenMenus?.() ?? []).length) return;
+            if (anythingActive()) leaveAllModes();
+        });
+        // Right-click leaves the tool instead of opening the browser menu.
+        target.addEventListener('contextmenu', (event) => {
+            if (current !== container || !anythingActive()) return;
+            event.preventDefault();
+            leaveAllModes();
+        });
+
+        // One tool at a time.
+        annotation?.onActiveToolChange?.((event: any) => {
+            const tool = event?.tool ?? event;
+            if (!tool) return;
+            const scope = uiScope();
+            if (TOOL_PANELS.includes(scope?.getActiveSidebar?.('left', 'main') ?? '')) scope.closeSidebarSlot('left', 'main');
+        });
+        commands?.onCommandExecuted?.((event: any) => {
+            if (event?.commandId === 'insert:add-signature' || event?.commandId === 'insert:add-rubber-stamp') {
+                if (annotation?.getActiveTool?.()) annotation.setActiveTool(null);
+            }
+        });
+
+        // Comments as a side panel tab.
+        const schema = ui?.getSchema?.();
+        const sidePanel = schema?.sidebars?.['sidebar-panel'];
+        const tabs = sidePanel?.content?.tabs;
+        if (Array.isArray(tabs) && !tabs.some((t: any) => t.id === 'comments')) {
+            ui.mergeSchema({
+                sidebars: {
+                    'sidebar-panel': {
+                        ...sidePanel,
+                        content: {
+                            ...sidePanel.content,
+                            tabs: [...tabs, { id: 'comments', labelKey: 'panel.comment', label: 'Comments', icon: 'comment', componentId: 'comment-sidebar' }],
+                        },
+                    },
+                },
+            });
+        }
     } catch (err) {
         console.error(err);
     }

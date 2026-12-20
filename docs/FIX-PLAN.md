@@ -74,8 +74,18 @@ Still open from this phase:
 - `pdfkit` and `blob-stream` are no longer imported anywhere in `src/js`; remove them from `package.json` and
   `vite.config.ts` (`optimizeDeps.include`) once a browser check confirms nothing else needs them.
 
-## Harold's test notes (pending, do not build until he says go)
+## Harold's test notes (20 Dec): built, waiting for his test
 
+Built on 20 Dec after Harold's go; none could be checked in a browser here, so each needs his test:
+- Blend Mode menu: removed by `removeBlendModeMenuPlugin` in `vite.config.ts` (build fails if the editor
+  library changes shape). Highlights keep Multiply.
+- Comments: toolbar button hidden (`disabledCategories: ['panel-comment']`); a Comments tab is added to the
+  left side panel (`simplifyEditor` in `src/js/utils/pdf-editor.ts`).
+- Escape and right-click leave any tool (clicking the tool again already did); one tool at a time between
+  drawing tools and the Signature / Rubber stamp panels (`simplifyEditor`).
+- Split: modes renamed, each typed part its own file, "Every few pages" mode (tests in features.test.ts).
+
+Original notes:
 - 20 Dec: remove the Blend Mode dropdown from the editor's annotation side panel; too complex, the top
   toolbar buttons are enough. Suggested approach: hide the control and fix blend mode in code, highlights
   on Multiply (keeps text readable), everything else Normal.
