@@ -81,6 +81,9 @@ Still open from this phase:
   on Multiply (keeps text readable), everything else Normal.
 - 20 Dec: the button at the right end of the editor toolbar that shows who did what on the document
   (comments/activity panel toggle) should move off the toolbar into a side-panel button.
+- 20 Dec: getting stuck in a drawing mode (e.g. a polyline still being drawn). Every tool mode must be easy
+  to leave: Escape, right-click, or clicking the active tool button again. Applies to shapes, polyline/polygon,
+  ink, highlight, underline, strikethrough and every other tool mode in the editor.
 
 ## Phase 4: Harold's open items from 25 Nov
 
