@@ -87,6 +87,11 @@ Still open from this phase:
   - Same root cause, fix together: on the Insert tab, Signature and Image both show as active at once. Only one
     tool may be active at a time across all tabs (picking one turns off the last). Panel toggles such as the
     colour palette button are separate and may stay on.
+- 20 Dec: Split gave one file. Not a bug, but the default mode is really "extract": "Extract by Page Range"
+  and "Even/Odd" put the chosen pages into one PDF; only "Split All Pages" (or ticking "download as ZIP")
+  gives one PDF per page. Proposed: in range mode each comma-separated part becomes its own PDF
+  (e.g. "1-3, 4-6" gives two files in a ZIP), add a "Split every N pages" mode, and rename the modes so the
+  result is clear before pressing the button. Needs a grouped range parser (parsePageSelection merges parts).
 
 ## Phase 4: Harold's open items from 25 Nov
 
