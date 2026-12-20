@@ -24,16 +24,22 @@ export async function setupAlternateMergeTool() {
 
     showLoader('Loading PDF documents...');
     try {
-        for (const file of state.files) {
+        for (const [fileIndex, file] of (state.files as File[]).entries()) {
             const pdfBytes = await readFileAsArrayBuffer(file);
-            alternateMergeState.pdfDocs[file.name] = await PDFDocument.load(pdfBytes as ArrayBuffer, {
+            // Keyed by position, so two files with the same name stay apart.
+            const key = String(fileIndex);
+            alternateMergeState.pdfDocs[key] = await PDFDocument.load(pdfBytes as ArrayBuffer, {
                 ignoreEncryption: true
             });
-            const pageCount = alternateMergeState.pdfDocs[file.name].getPageCount();
+            if (alternateMergeState.pdfDocs[key].isEncrypted) {
+                showAlert('Encrypted PDF', `${file.name} is password-protected. Use the Decrypt tool first, then merge.`);
+                return;
+            }
+            const pageCount = alternateMergeState.pdfDocs[key].getPageCount();
 
             const li = document.createElement('li');
             li.className = 'bg-gray-700 p-3 rounded-lg border border-gray-600 flex items-center justify-between';
-            li.dataset.fileName = file.name;
+            li.dataset.fileIndex = key;
 
             const infoDiv = document.createElement('div');
             infoDiv.className = 'flex items-center gap-2 truncate'; 
@@ -79,9 +85,9 @@ export async function alternateMerge() {
     try {
         const newPdfDoc = await PDFDocument.create();
         const fileList = document.getElementById('alternate-file-list');
-        const sortedFileNames = Array.from(fileList.children).map(li => (li as HTMLElement).dataset.fileName);
+        const sortedKeys = Array.from(fileList.children).map(li => (li as HTMLElement).dataset.fileIndex);
 
-        const loadedDocs = sortedFileNames.map(name => alternateMergeState.pdfDocs[name]);
+        const loadedDocs = sortedKeys.map(key => alternateMergeState.pdfDocs[key]).filter(Boolean);
         const pageCounts = loadedDocs.map(doc => doc.getPageCount());
         const maxPages = Math.max(...pageCounts);
 

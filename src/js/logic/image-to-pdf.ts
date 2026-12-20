@@ -83,8 +83,8 @@ export async function imageToPdf() {
         const pdfDoc = await PDFLibDocument.create();
         const imageList = document.getElementById('image-list');
         const sortedFiles = Array.from(imageList.children)
-            // @ts-expect-error TS(2339) FIXME: Property 'dataset' does not exist on type 'Element... Remove this comment to see the full error message
-            .map(li => state.files.find(f => f.name === li.dataset.fileName))
+            // By position, so two images with the same name both go in.
+            .map(li => state.files[Number((li as HTMLElement).dataset.fileIndex)])
             .filter(Boolean);
 
         for (const file of sortedFiles) {

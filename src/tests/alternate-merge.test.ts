@@ -123,8 +123,8 @@ describe('Alternate Merge Tool', () => {
       // The list should already be populated by setupAlternateMergeTool
       // But ensure it has the correct structure
       fileList.innerHTML = `
-        <li data-file-name="file1.pdf"></li>
-        <li data-file-name="file2.pdf"></li>
+        <li data-file-index="0"></li>
+        <li data-file-index="1"></li>
       `;
 
       await alternateMerge();

@@ -62,10 +62,8 @@ export async function addHeaderFooter() {
         
         // --- 5. Loop over only the selected pages ---
         for (const pageIndex of indicesToProcess) {
-            // @ts-expect-error TS(2538) FIXME: Type 'unknown' cannot be used as an index type.
             const page = allPages[pageIndex];
             const { width, height } = page.getSize();
-            // @ts-expect-error TS(2365) FIXME: Operator '+' cannot be applied to types 'unknown' ... Remove this comment to see the full error message
             const pageNumber = pageIndex + 1; // For dynamic text
 
             // Helper to replace placeholders like {page} and {total}

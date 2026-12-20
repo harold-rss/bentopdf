@@ -1,5 +1,5 @@
 import { showLoader, hideLoader, showAlert } from '../ui.ts';
-import { downloadFile, readFileAsArrayBuffer } from '../utils/helpers.ts';
+import { downloadFile, readFileAsArrayBuffer, parsePageSelection, invalidPagesMessage } from '../utils/helpers.ts';
 import { state } from '../state.ts';
 
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
@@ -21,28 +21,6 @@ const mergeState = {
     lastFileHash: null
 };
 
-function parsePageRanges(rangeString: any, totalPages: any) {
-    const indices = new Set();
-    if (!rangeString.trim()) return [];
-
-    const ranges = rangeString.split(',');
-    for (const range of ranges) {
-        const trimmedRange = range.trim();
-        if (trimmedRange.includes('-')) {
-            const [start, end] = trimmedRange.split('-').map(Number);
-            if (isNaN(start) || isNaN(end) || start < 1 || end > totalPages || start > end) continue;
-            for (let i = start; i <= end; i++) {
-                indices.add(i - 1);
-            }
-        } else {
-            const pageNum = Number(trimmedRange);
-            if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) continue;
-            indices.add(pageNum - 1);
-        }
-    }
-    // @ts-expect-error TS(2362) FIXME: The left-hand side of an arithmetic operation must... Remove this comment to see the full error message
-    return Array.from(indices).sort((a, b) => a - b);
-}
 
 function initializeFileListSortable() {
     const fileList = document.getElementById('file-list');
@@ -211,10 +189,10 @@ export async function merge() {
                 const rangeInput = li.querySelector('input') as HTMLInputElement | null;
                 const rangeInputValue = rangeInput?.value ?? '';
                 const totalPages = sourcePdf.getPageCount();
-                const pageIndices = parsePageRanges(rangeInputValue, totalPages);
+                const { indices: pageIndices, invalid } = parsePageSelection(rangeInputValue, totalPages);
 
-                if (rangeInputValue.trim() && pageIndices.length === 0) {
-                    showAlert('Invalid Range', `No valid pages in "${rangeInputValue}" for ${file.name} (it has ${totalPages} pages).`);
+                if (invalid.length) {
+                    showAlert('Invalid Range', `${file.name}: ${invalidPagesMessage(invalid, totalPages)}`);
                     return;
                 }
                 const indicesToCopy = pageIndices.length > 0 ? pageIndices : sourcePdf.getPageIndices();

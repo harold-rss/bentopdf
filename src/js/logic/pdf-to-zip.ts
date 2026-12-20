@@ -12,9 +12,16 @@ export async function pdfToZip() {
     showLoader('Creating ZIP file...');
     try {
         const zip = new JSZip();
+        const used = new Set<string>();
         for (const file of state.files) {
             const fileBuffer = await readFileAsArrayBuffer(file);
-            zip.file(file.name, fileBuffer as ArrayBuffer);
+            // Two files with the same name would overwrite each other in the zip.
+            let name = file.name;
+            const dot = name.lastIndexOf('.');
+            const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+            for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem} (${n})${ext}`;
+            used.add(name.toLowerCase());
+            zip.file(name, fileBuffer as ArrayBuffer);
         }
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         downloadFile(zipBlob, 'pdfs.zip');

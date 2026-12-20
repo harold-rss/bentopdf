@@ -1,5 +1,5 @@
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile } from '../utils/helpers.js';
+import { downloadFile, parsePageSelection, invalidPagesMessage } from '../utils/helpers.js';
 import { state } from '../state.js';
 
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
@@ -15,20 +15,13 @@ export async function deletePages() {
     try {
         const totalPages = state.pdfDoc.getPageCount();
         const indicesToDelete = new Set();
-        const ranges = pageInput.split(',');
-
-        for (const range of ranges) {
-            const trimmedRange = range.trim();
-            if (trimmedRange.includes('-')) {
-                const [start, end] = trimmedRange.split('-').map(Number);
-                if (isNaN(start) || isNaN(end) || start < 1 || end > totalPages || start > end) continue;
-                for (let i = start; i <= end; i++) indicesToDelete.add(i - 1);
-            } else {
-                const pageNum = Number(trimmedRange);
-                if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) continue;
-                indicesToDelete.add(pageNum - 1);
-            }
+        const selection = parsePageSelection(pageInput, totalPages);
+        if (selection.invalid.length) {
+            showAlert('Invalid Pages', invalidPagesMessage(selection.invalid, totalPages));
+            hideLoader();
+            return;
         }
+        for (const i of selection.indices) indicesToDelete.add(i);
 
         if (indicesToDelete.size === 0) {
             showAlert('Invalid Input', 'No valid pages selected for deletion.');

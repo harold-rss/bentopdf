@@ -5,6 +5,7 @@ import {
   hexToRgb,
   formatBytes,
   parsePageRanges,
+  parsePageSelection,
 } from '../js/utils/helpers';
 
 describe('helpers', () => {
@@ -191,14 +192,25 @@ describe('helpers', () => {
       expect(result).toEqual([0, 4]); // Only valid pages
     });
 
-    it('should skip invalid ranges', () => {
-      const result = parsePageRanges('1-15,3-5', totalPages);
-      expect(result).toEqual([2, 3, 4]); // Only 3-5 is valid
+    it('should stop a range that runs past the last page at the last page', () => {
+      const result = parsePageRanges('8-15', totalPages);
+      expect(result).toEqual([7, 8, 9]);
     });
 
-    it('should skip ranges where start > end', () => {
+    it('should read a reversed range in page order', () => {
       const result = parsePageRanges('5-3,1-2', totalPages);
-      expect(result).toEqual([0, 1]); // Only 1-2 is valid
+      expect(result).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('should read open-ended ranges', () => {
+      expect(parsePageRanges('9-', totalPages)).toEqual([8, 9]);
+      expect(parsePageRanges('-2', totalPages)).toEqual([0, 1]);
+    });
+
+    it('should report parts that match no page', () => {
+      const { indices, invalid } = parsePageSelection('2, 11-12, abc', totalPages);
+      expect(indices).toEqual([1]);
+      expect(invalid).toEqual(['11-12', 'abc']);
     });
 
     it('should handle all pages explicitly', () => {

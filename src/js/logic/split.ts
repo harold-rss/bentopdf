@@ -1,6 +1,6 @@
 
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile } from '../utils/helpers.js';
+import { downloadFile, parsePageSelection, invalidPagesMessage } from '../utils/helpers.js';
 import { state } from '../state.js';
 import JSZip from 'jszip';
 
@@ -140,19 +140,13 @@ export async function split() {
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const pageRangeInput = document.getElementById('page-range').value;
                 if (!pageRangeInput) throw new Error('Please enter a page range.');
-                const ranges = pageRangeInput.split(',');
-                for (const range of ranges) {
-                    const trimmedRange = range.trim();
-                    if (trimmedRange.includes('-')) {
-                        const [start, end] = trimmedRange.split('-').map(Number);
-                        if (isNaN(start) || isNaN(end) || start < 1 || end > totalPages || start > end) continue;
-                        for (let i = start; i <= end; i++) indicesToExtract.push(i - 1);
-                    } else {
-                        const pageNum = Number(trimmedRange);
-                        if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) continue;
-                        indicesToExtract.push(pageNum - 1);
-                    }
+                const selection = parsePageSelection(pageRangeInput, totalPages);
+                if (selection.invalid.length) {
+                    showAlert('Invalid Pages', invalidPagesMessage(selection.invalid, totalPages));
+                    hideLoader();
+                    return;
                 }
+                indicesToExtract = selection.indices;
                 break;
                         
             case 'even-odd':

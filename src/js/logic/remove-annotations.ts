@@ -1,5 +1,5 @@
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile } from '../utils/helpers.js';
+import { downloadFile, parsePageSelection, invalidPagesMessage } from '../utils/helpers.js';
 import { state } from '../state.js';
 import { PDFName } from 'pdf-lib';
 
@@ -41,19 +41,13 @@ export async function removeAnnotations() {
             // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
             const rangeInput = document.getElementById('page-range-input').value;
             if (!rangeInput.trim()) throw new Error('Please enter a page range.');
-            const ranges = rangeInput.split(',');
-            for (const range of ranges) {
-                const trimmedRange = range.trim();
-                if (trimmedRange.includes('-')) {
-                    const [start, end] = trimmedRange.split('-').map(Number);
-                    if (isNaN(start) || isNaN(end) || start < 1 || end > totalPages || start > end) continue;
-                    for (let i = start; i <= end; i++) targetPageIndices.push(i - 1);
-                } else {
-                    const pageNum = Number(trimmedRange);
-                    if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) continue;
-                    targetPageIndices.push(pageNum - 1);
-                }
+            const selection = parsePageSelection(rangeInput, totalPages);
+            if (selection.invalid.length) {
+                showAlert('Invalid Pages', invalidPagesMessage(selection.invalid, totalPages));
+                hideLoader();
+                return;
             }
+            targetPageIndices = selection.indices;
             targetPageIndices = [...new Set(targetPageIndices)];
         }
         

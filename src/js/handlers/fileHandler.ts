@@ -267,11 +267,11 @@ function handleMultiFileUpload(toolId) {
         const imageList = document.getElementById('image-list');
         imageList.textContent = ''; // Clear safely
 
-        state.files.forEach(file => {
+        state.files.forEach((file, fileIndex) => {
             const url = URL.createObjectURL(file);
             const li = document.createElement('li');
             li.className = "relative group cursor-move";
-            li.dataset.fileName = file.name;
+            li.dataset.fileIndex = String(fileIndex);
 
             const img = document.createElement('img');
             img.src = url;

@@ -284,3 +284,21 @@ describe('Remove annotations', () => {
         expect(annots(out, 0)).toHaveLength(0);
     });
 });
+
+describe('Page selection in tools', () => {
+    it('Delete pages reads "5-3" and "4-" and refuses pages that do not exist', async () => {
+        const { deletePages } = await import('@/js/logic/delete-pages');
+        await load(await makePdf('S', 6));
+        document.body.innerHTML = `<input id="pages-to-delete" value="3-2, 6-">`;
+        await deletePages();
+        const out = await lastOutput();
+        expect(out.getPageCount()).toBe(3);
+        expect(hasText(out, 2, 'S-P5')).toBe(true);
+
+        downloads.length = 0;
+        document.body.innerHTML = `<input id="pages-to-delete" value="2, 9">`;
+        await deletePages();
+        expect(downloads).toHaveLength(0);
+        expect(showAlert).toHaveBeenCalledWith('Invalid Pages', expect.stringContaining('"9"'));
+    });
+});
