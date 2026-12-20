@@ -36,6 +36,14 @@ export function openPdfEditor(target: HTMLElement, src: string) {
         disabledCategories: ['panel-comment'],
         // Applied redactions are solid black boxes.
         redaction: { drawBlackBoxes: true },
+        // Links (for example a contents page) work as links: one click jumps
+        // to the page or opens the web address. Without this the editor
+        // selects the link as an editable box instead of following it.
+        annotations: {
+            tools: [{ id: 'link', categories: ['annotation', 'link'] }],
+            // 'form' stays locked as in the editor's default, so form fields fill on click.
+            locked: { type: 'include', categories: ['form', 'link'] },
+        } as any,
         // Defaults are Google Fonts stylesheets. These families are already
         // loaded by the app's own stylesheet.
         fonts: {
