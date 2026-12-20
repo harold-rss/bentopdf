@@ -267,7 +267,8 @@ function pollSockets() {
     page.on('dialog', (d) => d.accept());
 
     await check('OCR works offline (engine and language data bundled)', async () => {
-        await page.click('.tool-card[data-tool-id="ocr-pdf"]');
+        await page.evaluate(() => { location.hash = '#tool=ocr-pdf'; });
+        await page.waitForSelector('#file-input', { state: 'attached', timeout: 15000 });
         const b64 = fs.readFileSync(sample).toString('base64');
         await page.evaluate((data) => {
             const dt = new DataTransfer();

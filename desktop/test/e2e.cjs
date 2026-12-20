@@ -213,7 +213,9 @@ async function drawRectangle(page, area) {
                 })
             );
             if (visible.length) throw new Error(`still visible: ${visible}`);
-            if ((await win.locator('.tool-card').count()) < 10) throw new Error('tool grid is empty');
+            // Home shows 5 tabs; the open tab shows its tools.
+            if ((await win.locator('#tool-tabs [role="tab"]').count()) !== 5) throw new Error('tool tabs missing');
+            if ((await win.locator('.tool-card').count()) < 1) throw new Error('tool grid is empty');
             await shot(win, '4-tools');
         });
         await check('closing with unsaved changes offers to save, and saves', async () => {

@@ -122,8 +122,7 @@ try {
     };
     const openTool = async (toolId) => {
         const page = watch(await context.newPage());
-        await page.goto(`${ORIGIN}/index.html`, { waitUntil: 'networkidle' });
-        await page.click(`.tool-card[data-tool-id="${toolId}"]`);
+        await page.goto(`${ORIGIN}/index.html#tool=${toolId}`, { waitUntil: 'networkidle' });
         await page.setInputFiles('#file-input', samplePdf);
         return page;
     };
@@ -202,8 +201,7 @@ try {
 
     await check('HEIC to PDF: converts without eval()', async () => {
         const page = watch(await context.newPage());
-        await page.goto(`${ORIGIN}/index.html`, { waitUntil: 'networkidle' });
-        await page.click('.tool-card[data-tool-id="heic-to-pdf"]');
+        await page.goto(`${ORIGIN}/index.html#tool=heic-to-pdf`, { waitUntil: 'networkidle' });
         await page.setInputFiles('#file-input', join(root, 'scripts/fixtures/sample.heic'));
         const [download] = await Promise.all([
             page.waitForEvent('download', { timeout: 60000 }),

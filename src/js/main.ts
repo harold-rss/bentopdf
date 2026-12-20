@@ -1,5 +1,5 @@
 import { categories, type Tool } from './config/tools.js';
-import { dom, switchView, hideAlert } from './ui.js';
+import { dom, switchView, hideAlert, toolTemplates } from './ui.js';
 import { setupToolInterface } from './handlers/toolSelectionHandler.js';
 import { createIcons, icons } from 'lucide';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -126,6 +126,15 @@ const init = () => {
         if (tool?.choices) openChoices(tool);
         else if (tool) setupToolInterface(tool.id);
     });
+    // A link such as index.html#tool=ocr-pdf opens that tool screen directly
+    // (also how the automated tests reach tools that sit behind a tab or choice).
+    const openFromHash = () => {
+        const match = location.hash.match(/^#tool=([a-z0-9-]+)$/);
+        if (match && toolTemplates[match[1]]) setupToolInterface(match[1]);
+    };
+    window.addEventListener('hashchange', openFromHash);
+    openFromHash();
+
     dom.backToGridBtn.addEventListener('click', () => switchView('grid'));
     dom.alertOkBtn.addEventListener('click', hideAlert);
 
