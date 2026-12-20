@@ -1,24 +1,44 @@
 @import "tailwindcss";
 
+/* PurplePDF colours: dark teal surfaces, purple accents (matching the icon).
+   The app's grey and indigo classes are remapped here, so every screen
+   follows without touching each template. */
+@theme {
+    --color-gray-200: #E6F4F2;
+    --color-gray-300: #C9DDDA;
+    --color-gray-400: #9DB8B5;
+    --color-gray-500: #5F8A8C;
+    --color-gray-600: #1F4F55;
+    --color-gray-700: #163B40;
+    --color-gray-800: #12333A;
+    --color-gray-900: #0F2A2E;
+    --color-indigo-300: #D7B4E6;
+    --color-indigo-400: #B57BD0;
+    --color-indigo-500: #9B59B6;
+    --color-indigo-600: #8E44AD;
+    --color-indigo-700: #7D3C98;
+    --color-indigo-900: #3E1F4C;
+}
+
 html {
     scroll-behavior: smooth;
 }
 
 body {
     font-family: 'DM Sans', sans-serif;
-    background-color: #111827;
-    color: #d1d5db;
+    background-color: #0F2A2E;
+    color: #C9DDDA;
 }
 
 .tool-card {
     transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-    border: 1px solid #374151;
+    border: 1px solid #1F4F55;
 }
 
 .tool-card:hover {
     transform: translateY(-5px);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
-    border-color: #4f46e5;
+    border-color: #8E44AD;
 }
 
 .btn {
@@ -40,23 +60,23 @@ input[type="file"]::file-selector-button {
 }
 
 ::-webkit-scrollbar-track {
-    background: #1f2937;
+    background: #12333A;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #4f46e5;
+    background: #8E44AD;
     border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #4338ca;
+    background: #7D3C98;
     /* indigo-700 */
 }
 
 /* Style for drag-and-drop placeholder */
 .sortable-ghost {
     opacity: 0.4;
-    border: 2px dashed #4f46e5;
+    border: 2px dashed #8E44AD;
 }
 
 #embed-pdf-container>div {
@@ -82,9 +102,9 @@ input[type="file"]::file-selector-button {
     width: 100%;
     height: 75vh;
     overflow: auto;
-    border: 2px solid #374151;
+    border: 2px solid #1F4F55;
     border-radius: 0.5rem;
-    background-color: #1f2937;
+    background-color: #12333A;
 }
 
 /* This rule now ONLY applies to canvases in overlay mode */
@@ -107,9 +127,9 @@ input[type="file"]::file-selector-button {
     min-width: 0;
     overflow: auto;
     height: 75vh;
-    border: 2px solid #374151;
+    border: 2px solid #1F4F55;
     border-radius: 0.5rem;
-    background-color: #1f2937;
+    background-color: #12333A;
 }
 
 /* This rule ensures canvases in side-by-side panels display at their natural rendered size. */
@@ -141,9 +161,9 @@ footer a {
 }
 
 .pill {
-    background-color: #374151;
+    background-color: #1F4F55;
     /* bg-gray-700 */
-    color: #d1d5db;
+    color: #C9DDDA;
     /* text-gray-300 */
     padding: 8px 16px;
     border-radius: 9999px;
@@ -153,7 +173,7 @@ footer a {
 }
 
 .cta-button {
-    background-color: #4f46e5;
+    background-color: #8E44AD;
     /* indigo-600 */
     color: white;
     font-weight: 600;
@@ -164,7 +184,7 @@ footer a {
 }
 
 .cta-button:hover {
-    background-color: #4338ca;
+    background-color: #7D3C98;
     /* indigo-700 */
 }
 
@@ -175,7 +195,7 @@ footer a {
 }
 
 .feature-card {
-    background-color: #1f2937;
+    background-color: #12333A;
     /* bg-gray-800 */
     padding: 24px;
     border-radius: 8px;
@@ -203,13 +223,13 @@ footer a {
     right: 0;
     bottom: 0;
     height: 6px;
-    background: linear-gradient(120deg, #6366f1, #8b5cf6);
+    background: linear-gradient(120deg, #9B59B6, #2BB3A3);
     z-index: -1;
 }
 
 .section-divider {
     height: 1px;
-    background: linear-gradient(to right, transparent, #4f46e5, transparent);
+    background: linear-gradient(to right, transparent, #8E44AD, transparent);
     /* Fades from transparent to indigo and back */
     margin: 2rem auto;
     /* my-16 */
@@ -224,7 +244,7 @@ footer a {
     /* py-3 px-8 */
     border-radius: 0.5rem;
     /* rounded-lg */
-    background-image: linear-gradient(to bottom, #6366f1, #4f46e5);
+    background-image: linear-gradient(to bottom, #9B59B6, #8E44AD);
     /* from-indigo-500 to-indigo-600 */
     color: #ffffff;
     /* text-white */
@@ -236,7 +256,7 @@ footer a {
 }
 
 .btn-gradient:hover {
-    box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3), 0 4px 6px -4px rgba(79, 70, 229, 0.3);
+    box-shadow: 0 10px 15px -3px rgba(142, 68, 173, 0.35), 0 4px 6px -4px rgba(142, 68, 173, 0.35);
     /* hover:shadow-xl hover:shadow-indigo-500/30 */
     transform: translateY(-0.25rem);
     /* hover:-translate-y-1 */
@@ -245,7 +265,7 @@ footer a {
 .btn-gradient:focus {
     outline: 2px solid transparent;
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #111827, 0 0 0 4px #818cf8;
+    box-shadow: 0 0 0 2px #0F2A2E, 0 0 0 4px #B57BD0;
     /* focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-indigo-400 */
 }
 
@@ -261,9 +281,9 @@ footer a {
     /* w-16 */
     height: 64px;
     /* h-16 */
-    border: 5px solid #374151;
+    border: 5px solid #1F4F55;
     /* border-gray-700 */
-    border-bottom-color: #4f46e5;
+    border-bottom-color: #8E44AD;
     /* border-indigo-600 */
     border-radius: 50%;
     display: inline-block;
@@ -293,7 +313,7 @@ footer a {
 
 /* Highlight for selected signature in the saved list */
 .saved-signature.selected {
-    border-color: #4f46e5;
+    border-color: #8E44AD;
     /* indigo-600 */
     box-shadow: 0 0 10px rgba(79, 70, 229, 0.5);
 }
@@ -320,7 +340,7 @@ footer a {
 }
 
 .faq-item.open .faq-question {
-    color: #818cf8;
+    color: #B57BD0;
     /* indigo-400 */
 }
 
@@ -330,21 +350,21 @@ footer a {
 
 /* Testimonial Card Styles */
 .testimonial-card {
-    background-color: #1f2937;
+    background-color: #12333A;
     /* bg-gray-800 */
     padding: 24px;
     border-radius: 0.75rem;
     /* rounded-xl */
-    border: 1px solid #374151;
+    border: 1px solid #1F4F55;
     /* border-gray-700 */
     display: flex;
     flex-direction: column;
 }
 
 .pill {
-    background-color: #374151;
+    background-color: #1F4F55;
     /* bg-gray-700 */
-    color: #d1d5db;
+    color: #C9DDDA;
     /* text-gray-300 */
     padding: 8px 16px;
     border-radius: 9999px;
@@ -354,9 +374,9 @@ footer a {
 }
 
 .pill {
-    background-color: #374151;
+    background-color: #1F4F55;
     /* bg-gray-700 */
-    color: #d1d5db;
+    color: #C9DDDA;
     /* text-gray-300 */
     /* Smaller padding and font size by default for mobile */
     padding: 6px 12px;
@@ -512,8 +532,8 @@ details[open]>summary .icon {
     gap: 0.5rem;
     height: 48px;
     padding: 0 0.5rem;
-    background: #1f2937;
-    border-bottom: 1px solid #374151;
+    background: #12333A;
+    border-bottom: 1px solid #1F4F55;
 }
 
 .is-android.editor-open #embed-pdf-wrapper {
@@ -536,8 +556,8 @@ details[open]>summary .icon {
     max-width: calc(100vw - 2rem);
     padding: 0.6rem 1rem;
     border-radius: 0.5rem;
-    background: #111827;
-    border: 1px solid #4f46e5;
+    background: #0F2A2E;
+    border: 1px solid #8E44AD;
     color: #e5e7eb;
     font-size: 0.9rem;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);

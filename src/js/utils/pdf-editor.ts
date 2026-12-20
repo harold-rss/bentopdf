@@ -14,7 +14,17 @@ export function openPdfEditor(target: HTMLElement, src: string) {
         type: 'container',
         target,
         src,
-        theme: { preference: 'dark' },
+        // PurplePDF colours: dark teal surfaces, purple accents.
+        theme: {
+            preference: 'dark',
+            dark: {
+                background: { app: '#0F2A2E', surface: '#163B40', surfaceAlt: '#12333A', elevated: '#1A444A', input: '#12333A' },
+                foreground: { primary: '#E6F4F2', secondary: '#C9DDDA', muted: '#9DB8B5' },
+                border: { default: '#1F4F55', subtle: '#173E43', strong: '#2D6168' },
+                accent: { primary: '#8E44AD', primaryHover: '#9B59B6', primaryActive: '#7D3C98', primaryLight: '#3E1F4C', primaryForeground: '#FFFFFF' },
+                interactive: { hover: '#1F4F55', active: '#2D6168', selected: '#3E1F4C', focus: '#9B59B6', focusRing: '#B57BD0' },
+            },
+        },
         // The engine runs in a blob: worker, which cannot resolve relative URLs.
         wasmUrl: new URL(pdfiumWasmUrl, window.location.href).toString(),
         // Default is a set of font packages on jsDelivr.
