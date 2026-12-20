@@ -155,14 +155,34 @@ async function simplifyEditor(container: any, target: HTMLElement) {
         // Redact is one step: whatever you mark is blacked out and its text
         // removed straight away. No pending marks, no colour or comment options.
         const redaction = capability(registry, 'redaction');
+        const exporter = capability(registry, 'export');
         let applying = false;
+        // "Undo last redaction": a copy of the document taken just before the
+        // last redaction was applied (the editor cannot undo an applied one).
+        let beforeLastRedaction: { buffer: ArrayBuffer; name: string; documentId: string } | null = null;
+        let restoring = false;
+
         redaction?.onPendingChange?.(async (event: any) => {
             const pending = event?.pending ?? {};
             const count = Object.values(pending).reduce((n: number, items: any) => n + (items?.length ?? 0), 0);
             if (count === 0 || applying) return;
+            const scope = redaction.forDocument?.(event.documentId) ?? redaction;
+            if (restoring) {
+                // The restored copy still carries the mark; drop it, don't apply it.
+                restoring = false;
+                scope.clearPending?.();
+                return;
+            }
             applying = true;
             try {
-                const scope = redaction.forDocument?.(event.documentId) ?? redaction;
+                try {
+                    const doc = documents?.getDocument?.(event.documentId);
+                    const buffer = await exporter?.forDocument?.(event.documentId)?.saveAsCopy?.().toPromise();
+                    if (buffer) beforeLastRedaction = { buffer, name: doc?.name ?? 'document.pdf', documentId: event.documentId };
+                } catch (err) {
+                    console.warn('Could not keep a copy for undo.', err);
+                    beforeLastRedaction = null;
+                }
                 await scope.commitAllPending().toPromise();
             } catch (err) {
                 console.error(err);
@@ -171,7 +191,33 @@ async function simplifyEditor(container: any, target: HTMLElement) {
                 applying = false;
             }
         });
-        // The redact toolbar keeps only the Redact button.
+
+        commands?.registerCommand?.({
+            id: 'purplepdf:undo-redaction',
+            label: 'Undo last redaction',
+            icon: 'arrowBackUp',
+            categories: ['redaction'],
+            disabled: () => !beforeLastRedaction,
+            action: async () => {
+                const snapshot = beforeLastRedaction;
+                if (!snapshot || !documents?.openDocumentBuffer) return;
+                beforeLastRedaction = null;
+                restoring = true;
+                // If the restored copy carries no mark, don't swallow the next real one.
+                setTimeout(() => { restoring = false; }, 3000);
+                try {
+                    await documents.openDocumentBuffer({ buffer: snapshot.buffer, name: snapshot.name, autoActivate: true }).toPromise();
+                    await documents.closeDocument(snapshot.documentId).toPromise();
+                    window.dispatchEvent(new CustomEvent('pdf-editor:changed'));
+                } catch (err) {
+                    restoring = false;
+                    console.error(err);
+                    window.alert('The redaction could not be undone.');
+                }
+            },
+        });
+
+        // The redact toolbar keeps only Redact and Undo last redaction.
         const redactToolbar = ui?.getSchema?.()?.toolbars?.['redaction-toolbar'];
         if (redactToolbar) {
             ui.mergeSchema({
@@ -181,6 +227,7 @@ async function simplifyEditor(container: any, target: HTMLElement) {
                         items: [
                             { type: 'spacer', id: 'spacer-7', flex: true },
                             { type: 'command-button', id: 'redact', commandId: 'redaction:redact', variant: 'icon', categories: ['redaction', 'redaction-combined'] },
+                            { type: 'command-button', id: 'undo-redaction', commandId: 'purplepdf:undo-redaction', variant: 'icon', categories: ['redaction'] },
                             { type: 'spacer', id: 'spacer-8', flex: true },
                         ],
                     },

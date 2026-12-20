@@ -1,4 +1,4 @@
-# New interface proposal (20 Dec 2026, waiting for Harold's yes)
+# New interface (approved and built 20 Dec 2026)
 
 Goal (Harold): far fewer tools, grouped under top tabs, dark teal, simple and clear.
 68 tools today -> 19.
@@ -75,3 +75,12 @@ Goal (Harold): far fewer tools, grouped under top tabs, dark teal, simple and cl
 - Proposed fix: lock link annotations so a plain click follows the link (jump to the page, or open the web
   address), with no selection box; resolve named destinations with pdf.js when the editor can't, then scroll
   to that page. Links can only be selected for editing in an explicit edit mode, if at all.
+
+## Built (20 Dec)
+
+Harold approved with his own icon (white stamp on purple) and "teal and purple". Built: rename to PurplePDF
+(app IDs unchanged), icons for Windows/Android/web, dark teal with purple accents (Tailwind theme remap in
+`src/css/styles.css`, editor theme in `pdf-editor.ts`), 5 tabs / 19 cards (`src/js/config/tools.ts`, choice
+screens in `src/js/main.ts`), "Purple"+"PDF" overlapping wordmark, links follow on click (link category locked),
+markup style panels colour-only, and "Undo last redaction" (snapshot before each applied redaction; undo reopens
+the snapshot). None of the editor changes could be tried in a browser here.

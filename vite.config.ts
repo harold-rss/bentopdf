@@ -84,13 +84,15 @@ const ocrLanguages = existsSync(ocrDataDir)
 // ---------------------------------------------------------------------------
 
 // The editor's annotation style panel offers a "Blend mode" menu that most
-// people never need. Remove it from the panel; highlights keep their
+// people never need. Remove it from the panel (and keep only the colour for
+// text markup such as highlights); highlights keep their
 // built-in Multiply blend (so text under them stays readable) and everything
 // else stays Normal. The build fails if the editor library changes shape, so
 // an upgrade can't silently bring the menu back.
 function removeBlendModeMenuPlugin(): Plugin {
   const edits: [string, string, number][] = [
-    ['"opacity","blendMode"]', '"opacity"]', 4],
+    // Highlight, underline, strikethrough and squiggly: colour only.
+    ['["strokeColor","opacity","blendMode"]', '["strokeColor"]', 4],
     ['"strokeWidth","blendMode","rotation"]', '"strokeWidth","rotation"]', 1],
   ];
   return {
