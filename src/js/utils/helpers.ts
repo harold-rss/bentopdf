@@ -84,7 +84,18 @@ export const readFileAsArrayBuffer = (file: any) => {
  * caller can tell the user instead of silently using fewer pages.
  */
 export function parsePageSelection(input: string, totalPages: number): { indices: number[]; invalid: string[] } {
-    const indices = new Set<number>();
+    const { groups, invalid } = parsePageGroups(input, totalPages);
+    const indices = new Set<number>(groups.flat());
+    return { indices: [...indices].sort((x, y) => x - y), invalid };
+}
+
+/**
+ * Same rules as parsePageSelection, but keeps each comma-separated part on
+ * its own: "1-3, 4-6" gives [[0,1,2],[3,4,5]]. Used where each part becomes
+ * its own file.
+ */
+export function parsePageGroups(input: string, totalPages: number): { groups: number[][]; invalid: string[] } {
+    const groups: number[][] = [];
     const invalid: string[] = [];
     for (const raw of (input || '').split(',')) {
         const part = raw.trim();
@@ -107,9 +118,9 @@ export function parsePageSelection(input: string, totalPages: number): { indices
             invalid.push(part);
             continue;
         }
-        for (let i = start; i <= end; i++) indices.add(i - 1);
+        groups.push(Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i));
     }
-    return { indices: [...indices].sort((x, y) => x - y), invalid };
+    return { groups, invalid };
 }
 
 /** A message naming the parts of a page selection that match no page. */

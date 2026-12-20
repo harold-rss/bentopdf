@@ -302,70 +302,66 @@ export const toolTemplates = {
 
     split: () => `
     <h2 class="text-2xl font-bold text-white mb-4">Split PDF</h2>
-    <p class="mb-6 text-gray-400">Extract pages from a PDF using various methods.</p>
+    <p class="mb-6 text-gray-400">Split one PDF into several files.</p>
     ${createFileInputHTML()}
     <div id="file-display-area" class="mt-4 space-y-2"></div>
     <div id="split-options" class="hidden mt-6">
-        
-        <label for="split-mode" class="block mb-2 text-sm font-medium text-gray-300">Split Mode</label>
+
+        <label for="split-mode" class="block mb-2 text-sm font-medium text-gray-300">How to split</label>
         <select id="split-mode" class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2.5 mb-4">
-            <option value="range">Extract by Page Range (Default)</option>
-            <option value="even-odd">Split by Even/Odd Pages</option>
-            <option value="all">Split All Pages into Separate Files</option>
-            <option value="visual">Select Pages Visually</option>
+            <option value="range">Into parts I choose</option>
+            <option value="every">Every few pages</option>
+            <option value="all">One file per page</option>
+            <option value="even-odd">Even or odd pages only</option>
+            <option value="visual">Pick pages by looking</option>
         </select>
+        <p class="mb-3 text-sm text-gray-400">This PDF has <span id="total-pages" class="text-white font-medium"></span> pages.</p>
 
         <div id="range-panel">
             <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
-                <p class="text-sm text-gray-300"><strong class="text-white">How it works:</strong></p>
-                <ul class="list-disc list-inside text-xs text-gray-400 mt-1 space-y-1">
-                    <li>Enter page numbers separated by commas (e.g., 2, 8, 14).</li>
-                    <li>Enter page ranges using a hyphen (e.g., 5-10).</li>
-                    <li>Combine them for complex selections (e.g., 1-3, 7, 12-15).</li>
-                </ul>
+                <p class="text-xs text-gray-300">Each part you type becomes its own PDF. <span class="text-white">1-3, 4-6</span> gives 2 files: pages 1 to 3, and pages 4 to 6. More than one file comes as a ZIP.</p>
             </div>
-            <p class="mb-2 font-medium text-white">Total Pages: <span id="total-pages"></span></p>
-            <label for="page-range" class="block mb-2 text-sm font-medium text-gray-300">Enter page range:</label>
-            <input type="text" id="page-range" class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2.5" placeholder="e.g., 1-5, 8">
+            <label for="page-range" class="block mb-2 text-sm font-medium text-gray-300">Parts</label>
+            <input type="text" id="page-range" class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2.5" placeholder="e.g. 1-3, 4-6, 7">
+        </div>
+
+        <div id="every-panel" class="hidden">
+            <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
+                <p class="text-xs text-gray-300">Cuts the PDF into files of this many pages each, in a ZIP. With 2, a 7-page PDF gives 4 files: 1-2, 3-4, 5-6 and 7.</p>
+            </div>
+            <label for="every-n" class="block mb-2 text-sm font-medium text-gray-300">Pages per file</label>
+            <input type="number" id="every-n" min="1" value="2" class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2.5">
+        </div>
+
+        <div id="all-pages-panel" class="hidden">
+            <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
+                <p class="text-xs text-gray-300">Every page becomes its own PDF, all in one ZIP.</p>
+            </div>
         </div>
 
         <div id="even-odd-panel" class="hidden">
             <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
-                <p class="text-sm text-gray-300"><strong class="text-white">How it works:</strong></p>
-                <p class="text-xs text-gray-400 mt-1">This will create a new PDF containing only the even or only the odd pages from your original document.</p>
+                <p class="text-xs text-gray-300">Gives 1 PDF with only the odd pages, or only the even pages.</p>
             </div>
             <div class="flex gap-4">
                 <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-md hover:bg-gray-700 cursor-pointer has-[:checked]:bg-indigo-600">
                     <input type="radio" name="even-odd-choice" value="odd" checked class="hidden">
-                    <span class="font-semibold text-white">Odd Pages Only</span>
+                    <span class="font-semibold text-white">Odd pages</span>
                 </label>
                 <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-md hover:bg-gray-700 cursor-pointer has-[:checked]:bg-indigo-600">
                     <input type="radio" name="even-odd-choice" value="even" class="hidden">
-                    <span class="font-semibold text-white">Even Pages Only</span>
+                    <span class="font-semibold text-white">Even pages</span>
                 </label>
             </div>
         </div>
-        
+
         <div id="visual-select-panel" class="hidden">
-             <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
-                <p class="text-sm text-gray-300"><strong class="text-white">How it works:</strong></p>
-                <p class="text-xs text-gray-400 mt-1">Click on the page thumbnails below to select them. Click again to deselect. All selected pages will be extracted.</p>
+            <div class="p-3 bg-gray-900 rounded-lg border border-gray-700 mb-3">
+                <p class="text-xs text-gray-300">Click the pages you want. They come out together as 1 PDF.</p>
             </div>
-             <div id="page-selector-grid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4 p-4 bg-gray-900 rounded-lg border border-gray-700 min-h-[150px]"></div>
+            <div id="page-selector-grid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4 p-4 bg-gray-900 rounded-lg border border-gray-700 min-h-[150px]"></div>
         </div>
 
-        <div id="all-pages-panel" class="hidden p-3 bg-gray-900 rounded-lg border border-gray-700">
-            <p class="text-sm text-gray-300"><strong class="text-white">How it works:</strong></p>
-            <p class="text-xs text-gray-400 mt-1">This mode will create a separate PDF file for every single page in your document and download them together in one ZIP archive.</p>
-        </div>
-        
-        <div id="zip-option-wrapper" class="hidden mt-4">
-            <label class="flex items-center gap-2 text-sm font-medium text-gray-300">
-                <input type="checkbox" id="download-as-zip" class="w-4 h-4 rounded text-indigo-600 bg-gray-700 border-gray-600 focus:ring-indigo-500">
-                Download pages as individual files in a ZIP
-            </label>
-        </div>
-        
         <button id="process-btn" class="btn-gradient w-full mt-6">Split PDF</button>
 
     </div>

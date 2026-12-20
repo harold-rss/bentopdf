@@ -1,6 +1,6 @@
 
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile, parsePageSelection, invalidPagesMessage } from '../utils/helpers.js';
+import { downloadFile, parsePageGroups, invalidPagesMessage } from '../utils/helpers.js';
 import { state } from '../state.js';
 import JSZip from 'jszip';
 
@@ -82,122 +82,98 @@ async function renderVisualSelector() {
 
 
 export function setupSplitTool() {
-    const splitModeSelect = document.getElementById('split-mode');
-    const rangePanel = document.getElementById('range-panel');
-    const visualPanel = document.getElementById('visual-select-panel');
-    const evenOddPanel = document.getElementById('even-odd-panel');
-    const zipOptionWrapper = document.getElementById('zip-option-wrapper');
-    const allPagesPanel = document.getElementById('all-pages-panel');
-
+    const splitModeSelect = document.getElementById('split-mode') as HTMLSelectElement | null;
     if (!splitModeSelect) return;
-
-    splitModeSelect.addEventListener('change', (e) => {
-        // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'EventTarg... Remove this comment to see the full error message
-        const mode = e.target.value;
-                
+    const panels: Record<string, HTMLElement | null> = {
+        range: document.getElementById('range-panel'),
+        every: document.getElementById('every-panel'),
+        all: document.getElementById('all-pages-panel'),
+        'even-odd': document.getElementById('even-odd-panel'),
+        visual: document.getElementById('visual-select-panel'),
+    };
+    splitModeSelect.onchange = () => {
+        const mode = splitModeSelect.value;
         if (mode !== 'visual') {
             visualSelectorRendered = false;
             const container = document.getElementById('page-selector-grid');
             if (container) container.innerHTML = '';
         }
-                
-        rangePanel.classList.add('hidden');
-        visualPanel.classList.add('hidden');
-        evenOddPanel.classList.add('hidden');
-        allPagesPanel.classList.add('hidden');
-        zipOptionWrapper.classList.add('hidden');
-        
-        if (mode === 'range') {
-            rangePanel.classList.remove('hidden');
-            zipOptionWrapper.classList.remove('hidden');
-        } else if (mode === 'visual') {
-            visualPanel.classList.remove('hidden');
-            zipOptionWrapper.classList.remove('hidden');
-            renderVisualSelector();
-        } else if (mode === 'even-odd') {
-            evenOddPanel.classList.remove('hidden');
-        } else if (mode === 'all') {
-            allPagesPanel.classList.remove('hidden');
-        }
-    });
+        for (const [key, panel] of Object.entries(panels)) panel?.classList.toggle('hidden', key !== mode);
+        if (mode === 'visual') renderVisualSelector();
+    };
 }
 
+// Each group of page indices becomes one PDF. One group downloads as a PDF,
+// several as a ZIP, named by their pages.
+async function downloadGroups(groups: number[][], singleName: string) {
+    const build = async (indices: number[]) => {
+        const doc = await PDFLibDocument.create();
+        const pages = await doc.copyPages(state.pdfDoc, indices);
+        pages.forEach((page: any) => doc.addPage(page));
+        return doc.save();
+    };
+    const label = (g: number[]) => (g.length === 1 ? `page-${g[0] + 1}` : `pages-${g[0] + 1}-${g[g.length - 1] + 1}`);
+
+    if (groups.length === 1) {
+        downloadFile(new Blob([new Uint8Array(await build(groups[0]))], { type: 'application/pdf' }), singleName);
+        return;
+    }
+    showLoader('Creating ZIP file...');
+    const zip = new JSZip();
+    const used = new Set<string>();
+    for (const group of groups) {
+        let name = label(group);
+        for (let n = 2; used.has(name); n++) name = `${label(group)} (${n})`;
+        used.add(name);
+        zip.file(`${name}.pdf`, await build(group));
+    }
+    downloadFile(await zip.generateAsync({ type: 'blob' }), 'split-pdf.zip');
+}
 
 export async function split() {
-    // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-    const splitMode = document.getElementById('split-mode').value;
-    // @ts-expect-error TS(2339) FIXME: Property 'checked' does not exist on type 'HTMLEle... Remove this comment to see the full error message
-    const downloadAsZip = document.getElementById('download-as-zip')?.checked || false;
-    
-    showLoader('Splitting PDF...');
+    const splitMode = (document.getElementById('split-mode') as HTMLSelectElement).value;
+    const totalPages = state.pdfDoc.getPageCount();
 
+    showLoader('Splitting PDF...');
     try {
-        const totalPages = state.pdfDoc.getPageCount();
-        let indicesToExtract: any = [];
-        
-        switch (splitMode) {
-            case 'range':
-                // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-                const pageRangeInput = document.getElementById('page-range').value;
-                if (!pageRangeInput) throw new Error('Please enter a page range.');
-                const selection = parsePageSelection(pageRangeInput, totalPages);
-                if (selection.invalid.length) {
-                    showAlert('Invalid Pages', invalidPagesMessage(selection.invalid, totalPages));
-                    hideLoader();
-                    return;
-                }
-                indicesToExtract = selection.indices;
-                break;
-                        
-            case 'even-odd':
-                const choiceElement = document.querySelector('input[name="even-odd-choice"]:checked');
-                if (!choiceElement) throw new Error('Please select even or odd pages.');
-                // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'Element'.
-                const choice = choiceElement.value;
-                for (let i = 0; i < totalPages; i++) {
-                    if (choice === 'even' && (i + 1) % 2 === 0) indicesToExtract.push(i);
-                    if (choice === 'odd' && (i + 1) % 2 !== 0) indicesToExtract.push(i);
-                }
-                break;
-            case 'all':
-                indicesToExtract = Array.from({ length: totalPages }, (_, i) => i);
-                break;
-            case 'visual':
-                indicesToExtract = Array.from(document.querySelectorAll('.page-thumbnail-wrapper.selected'))
-                                         // @ts-expect-error TS(2339) FIXME: Property 'dataset' does not exist on type 'Element... Remove this comment to see the full error message
-                                         .map(el => parseInt(el.dataset.pageIndex));
-                break;
-        }
-                
-        const uniqueIndices = [...new Set(indicesToExtract)];
-        if (uniqueIndices.length === 0) {
-            throw new Error('No pages were selected for splitting.');
-        }
-        
-        if (splitMode === 'all' || (['range', 'visual'].includes(splitMode) && downloadAsZip)) {
-            showLoader('Creating ZIP file...');
-            const zip = new JSZip();
-            for (const index of uniqueIndices) {
-                const newPdf = await PDFLibDocument.create();
-                const [copiedPage] = await newPdf.copyPages(state.pdfDoc, [index as number]);
-                newPdf.addPage(copiedPage);
-                const pdfBytes = await newPdf.save();
-                // @ts-expect-error TS(2365) FIXME: Operator '+' cannot be applied to types 'unknown' ... Remove this comment to see the full error message
-                zip.file(`page-${index + 1}.pdf`, pdfBytes);
+        let groups: number[][] = [];
+        let singleName = 'split.pdf';
+
+        if (splitMode === 'range') {
+            const input = (document.getElementById('page-range') as HTMLInputElement).value;
+            if (!input.trim()) throw new Error('Please type the parts, for example 1-3, 4-6.');
+            const parsed = parsePageGroups(input, totalPages);
+            if (parsed.invalid.length) {
+                showAlert('Invalid Pages', invalidPagesMessage(parsed.invalid, totalPages));
+                return;
             }
-            const zipBlob = await zip.generateAsync({ type: 'blob' });
-            downloadFile(zipBlob, 'split-pages.zip');
-        } else {
-            const newPdf = await PDFLibDocument.create();
-            const copiedPages = await newPdf.copyPages(state.pdfDoc, uniqueIndices as number[]);
-            copiedPages.forEach((page: any) => newPdf.addPage(page));
-            const pdfBytes = await newPdf.save();
-            downloadFile(new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' }), 'split-document.pdf');
+            groups = parsed.groups;
+        } else if (splitMode === 'every') {
+            const n = Math.floor(Number((document.getElementById('every-n') as HTMLInputElement).value));
+            if (!Number.isFinite(n) || n < 1) throw new Error('Please enter how many pages each file should have (1 or more).');
+            for (let i = 0; i < totalPages; i += n) {
+                groups.push(Array.from({ length: Math.min(n, totalPages - i) }, (_, k) => i + k));
+            }
+        } else if (splitMode === 'all') {
+            groups = Array.from({ length: totalPages }, (_, i) => [i]);
+        } else if (splitMode === 'even-odd') {
+            const choice = (document.querySelector('input[name="even-odd-choice"]:checked') as HTMLInputElement | null)?.value;
+            if (!choice) throw new Error('Please choose odd or even pages.');
+            const pages = Array.from({ length: totalPages }, (_, i) => i).filter(i => (choice === 'even') === ((i + 1) % 2 === 0));
+            if (pages.length === 0) throw new Error(`This PDF has no ${choice} pages.`);
+            groups = [pages];
+            singleName = `${choice}-pages.pdf`;
+        } else if (splitMode === 'visual') {
+            const pages = Array.from(document.querySelectorAll('.page-thumbnail-wrapper.selected'))
+                .map(el => Number((el as HTMLElement).dataset.pageIndex))
+                .sort((x, y) => x - y);
+            if (pages.length === 0) throw new Error('Please click at least one page.');
+            groups = [pages];
+            singleName = 'selected-pages.pdf';
         }
-        
-        if (splitMode === 'visual') {
-            visualSelectorRendered = false;
-        }
+
+        await downloadGroups(groups, singleName);
+        if (splitMode === 'visual') visualSelectorRendered = false;
     } catch (e) {
         console.error(e);
         showAlert('Error', e.message || 'Failed to split PDF. Please check your selection.');

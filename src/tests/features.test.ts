@@ -429,3 +429,55 @@ describe('Photos to PDF', () => {
         expect((page as any).drawImage).toHaveBeenCalledWith(fake, expect.objectContaining({ x: 0, y: 400 }));
     });
 });
+
+describe('Split', () => {
+    async function zipEntries() {
+        const out = downloads[downloads.length - 1];
+        const bytes = await new Promise<ArrayBuffer>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as ArrayBuffer);
+            reader.readAsArrayBuffer(out.blob);
+        });
+        const JSZip = (await import('jszip')).default;
+        const zip = await JSZip.loadAsync(bytes);
+        const files: Record<string, number> = {};
+        for (const name of Object.keys(zip.files).sort()) {
+            files[name] = (await PDFDocument.load(await zip.files[name].async('uint8array'))).getPageCount();
+        }
+        return { name: out.name, files };
+    }
+    const splitDom = (mode: string, extra = '') => {
+        document.body.innerHTML = `<select id="split-mode"><option value="${mode}" selected></option></select>${extra}`;
+    };
+
+    it('makes each typed part its own file', async () => {
+        const { split } = await import('@/js/logic/split');
+        await load(await makePdf('SP', 7));
+        splitDom('range', `<input id="page-range" value="1-3, 4-6, 7">`);
+        await split();
+        expect(await zipEntries()).toEqual({
+            name: 'split-pdf.zip',
+            files: { 'page-7.pdf': 1, 'pages-1-3.pdf': 3, 'pages-4-6.pdf': 3 },
+        });
+    });
+
+    it('gives a single PDF for a single part', async () => {
+        const { split } = await import('@/js/logic/split');
+        await load(await makePdf('SP', 7));
+        splitDom('range', `<input id="page-range" value="2-4">`);
+        await split();
+        const out = await lastOutput();
+        expect(out.getPageCount()).toBe(3);
+        expect(hasText(out, 0, 'SP-P2')).toBe(true);
+    });
+
+    it('cuts every N pages', async () => {
+        const { split } = await import('@/js/logic/split');
+        await load(await makePdf('SP', 7));
+        splitDom('every', `<input id="every-n" value="2">`);
+        await split();
+        expect((await zipEntries()).files).toEqual({
+            'page-7.pdf': 1, 'pages-1-2.pdf': 2, 'pages-3-4.pdf': 2, 'pages-5-6.pdf': 2,
+        });
+    });
+});
