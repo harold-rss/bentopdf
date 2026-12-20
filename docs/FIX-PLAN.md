@@ -83,6 +83,10 @@ Built on 20 Dec after Harold's go; none could be checked in a browser here, so e
   left side panel (`simplifyEditor` in `src/js/utils/pdf-editor.ts`).
 - Escape and right-click leave any tool (clicking the tool again already did); one tool at a time between
   drawing tools and the Signature / Rubber stamp panels (`simplifyEditor`).
+- Redact is one step (`simplifyEditor`): any marked area or text is applied at once (black box, text removed);
+  the redact toolbar shows only the Redact button; the "Redact Defaults" colour panel is closed. Applied
+  redactions can't be undone in the editor (EmbedPDF purges them from history); closing without saving keeps
+  the original file.
 - Split: modes renamed, each typed part its own file, "Every few pages" mode (tests in features.test.ts).
 
 Original notes:

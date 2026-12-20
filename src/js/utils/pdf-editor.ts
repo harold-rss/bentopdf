@@ -24,6 +24,8 @@ export function openPdfEditor(target: HTMLElement, src: string) {
         // The comments (who did what) toggle leaves the top toolbar; comments
         // get a tab in the side panel instead (see simplifyEditor).
         disabledCategories: ['panel-comment'],
+        // Applied redactions are solid black boxes.
+        redaction: { drawBlackBoxes: true },
         // Defaults are Google Fonts stylesheets. These families are already
         // loaded by the app's own stylesheet.
         fonts: {
@@ -130,6 +132,48 @@ async function simplifyEditor(container: any, target: HTMLElement) {
             if (event?.commandId === 'insert:add-signature' || event?.commandId === 'insert:add-rubber-stamp') {
                 if (annotation?.getActiveTool?.()) annotation.setActiveTool(null);
             }
+        });
+
+        // Redact is one step: whatever you mark is blacked out and its text
+        // removed straight away. No pending marks, no colour or comment options.
+        const redaction = capability(registry, 'redaction');
+        let applying = false;
+        redaction?.onPendingChange?.(async (event: any) => {
+            const pending = event?.pending ?? {};
+            const count = Object.values(pending).reduce((n: number, items: any) => n + (items?.length ?? 0), 0);
+            if (count === 0 || applying) return;
+            applying = true;
+            try {
+                const scope = redaction.forDocument?.(event.documentId) ?? redaction;
+                await scope.commitAllPending().toPromise();
+            } catch (err) {
+                console.error(err);
+                window.alert('The redaction could not be applied. Nothing was removed.');
+            } finally {
+                applying = false;
+            }
+        });
+        // The redact toolbar keeps only the Redact button.
+        const redactToolbar = ui?.getSchema?.()?.toolbars?.['redaction-toolbar'];
+        if (redactToolbar) {
+            ui.mergeSchema({
+                toolbars: {
+                    'redaction-toolbar': {
+                        ...redactToolbar,
+                        items: [
+                            { type: 'spacer', id: 'spacer-7', flex: true },
+                            { type: 'command-button', id: 'redact', commandId: 'redaction:redact', variant: 'icon', categories: ['redaction', 'redaction-combined'] },
+                            { type: 'spacer', id: 'spacer-8', flex: true },
+                        ],
+                    },
+                },
+            });
+        }
+        // Never show the "Redact Defaults" colour panel.
+        redaction?.onStateChange?.((event: any) => {
+            const isRedacting = event?.state?.isRedacting ?? event?.isRedacting;
+            const scope = uiScope();
+            if (isRedacting && scope?.getActiveSidebar?.('left', 'main') === 'annotation-panel') scope.closeSidebarSlot('left', 'main');
         });
 
         // Comments as a side panel tab.
