@@ -2,7 +2,7 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, hexToRgb } from '../utils/helpers.js';
 import { state } from '../state.js';
 
-import { PDFDocument as PDFLibDocument, rgb, PageSizes } from 'pdf-lib';
+import { PDFDocument as PDFLibDocument, rgb, PageSizes, degrees } from 'pdf-lib';
 
 export function setupFixDimensionsUI() {
     const targetSizeSelect = document.getElementById('target-size');
@@ -57,23 +57,42 @@ export async function fixDimensions() {
         const newDoc = await PDFLibDocument.create();
         
         for (const sourcePage of sourceDoc.getPages()) {
-            const { width: sourceWidth, height: sourceHeight } = sourcePage.getSize();
+            const { width: rawWidth, height: rawHeight } = sourcePage.getSize();
+            // A page shown turned (/Rotate) is laid out as it is seen.
+            const turn = ((sourcePage.getRotation().angle % 360) + 360) % 360;
+            const sideways = turn === 90 || turn === 270;
+            const [sourceWidth, sourceHeight] = sideways ? [rawHeight, rawWidth] : [rawWidth, rawHeight];
             const embeddedPage = await newDoc.embedPage(sourcePage);
-            
+
             const newPage = newDoc.addPage([targetWidth, targetHeight]);
             newPage.drawRectangle({ x: 0, y: 0, width: targetWidth, height: targetHeight, color: rgb(backgroundColor.r, backgroundColor.g, backgroundColor.b) });
-            
+
             const scaleX = targetWidth / sourceWidth;
             const scaleY = targetHeight / sourceHeight;
             const scale = scalingMode === 'fit' ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
-            
+
             const scaledWidth = sourceWidth * scale;
             const scaledHeight = sourceHeight * scale;
-            
+
             const x = (targetWidth - scaledWidth) / 2;
             const y = (targetHeight - scaledHeight) / 2;
 
-            newPage.drawPage(embeddedPage, { x, y, width: scaledWidth, height: scaledHeight });
+            // Draw the unturned page turned back by the same amount, anchored
+            // so it fills the centred box (pdf-lib turns around the corner).
+            const ccw = (360 - turn) % 360;
+            const anchor = {
+                0: [x, y],
+                90: [x + scaledWidth, y],
+                180: [x + scaledWidth, y + scaledHeight],
+                270: [x, y + scaledHeight],
+            }[ccw] ?? [x, y];
+            newPage.drawPage(embeddedPage, {
+                x: anchor[0],
+                y: anchor[1],
+                width: rawWidth * scale,
+                height: rawHeight * scale,
+                rotate: degrees(ccw),
+            });
         }
 
         const newPdfBytes = await newDoc.save();

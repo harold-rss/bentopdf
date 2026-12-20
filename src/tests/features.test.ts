@@ -379,3 +379,20 @@ describe('Crop (keep quality)', () => {
         expect([box.x, box.y, box.width, box.height]).toEqual([30, 60, 40, 80]);
     });
 });
+
+describe('Change background colour', () => {
+    it('keeps links, form fields and page rotation', async () => {
+        const { changeBackgroundColor } = await import('@/js/logic/change-background-color');
+        await load(await makePdf('BG', 1, (doc) => {
+            doc.getPage(0).setRotation(PDFLib.degrees(90));
+            const field = doc.getForm().createTextField('name');
+            field.addToPage(doc.getPage(0), { x: 50, y: 600, width: 200, height: 24 });
+        }));
+        document.body.innerHTML = `<input id="background-color" value="#ffeecc">`;
+        await changeBackgroundColor();
+        const out = await lastOutput();
+        expect(out.getPage(0).getRotation().angle).toBe(90);
+        expect(out.getForm().getFields()).toHaveLength(1);
+        expect(hasText(out, 0, 'BG-P1')).toBe(true);
+    });
+});

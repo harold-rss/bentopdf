@@ -3,7 +3,9 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, hexToRgb } from '../utils/helpers.js';
 import { state } from '../state.js';
 
-import { PDFDocument as PDFLibDocument, rgb } from 'pdf-lib';
+import {
+    PDFDocument as PDFLibDocument, pushGraphicsState, popGraphicsState, setFillingRgbColor, rectangle, fill,
+} from 'pdf-lib';
 
 export async function changeBackgroundColor() {
     if (!state.pdfDoc) {
@@ -17,29 +19,20 @@ export async function changeBackgroundColor() {
 
     showLoader('Changing background color...');
     try {
-        const newPdfDoc = await PDFLibDocument.create();
-
-        for (let i = 0; i < state.pdfDoc.getPageCount(); i++) {
-            const [originalPage] = await newPdfDoc.copyPages(state.pdfDoc, [i]);
-            const { width, height } = originalPage.getSize();
-
-            const newPage = newPdfDoc.addPage([width, height]);
-
-            newPage.drawRectangle({
-                x: 0,
-                y: 0,
-                width,
-                height,
-                color: rgb(color.r, color.g, color.b),
-            });
-
-            const embeddedPage = await newPdfDoc.embedPage(originalPage);
-            newPage.drawPage(embeddedPage, {
-                x: 0,
-                y: 0,
-                width,
-                height,
-            });
+        // Paint the colour underneath each page's own content, so text,
+        // links, form fields and page rotation all stay as they were.
+        const newPdfDoc = await PDFLibDocument.load(await state.pdfDoc.save());
+        for (const page of newPdfDoc.getPages()) {
+            const box = page.getMediaBox();
+            const background = newPdfDoc.context.register(newPdfDoc.context.contentStream([
+                pushGraphicsState(),
+                setFillingRgbColor(color.r, color.g, color.b),
+                rectangle(box.x, box.y, box.width, box.height),
+                fill(),
+                popGraphicsState(),
+            ]));
+            const after = newPdfDoc.context.register(newPdfDoc.context.contentStream([]));
+            page.node.wrapContentStreams(background, after);
         }
 
         const newPdfBytes = await newPdfDoc.save();

@@ -4,6 +4,22 @@ import { state } from '../state.js';
 
 import { PDFDocument as PDFLibDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
 
+// "0" is a real choice (an invisible watermark is odd, but asked for), so only
+// fall back when the field is empty or not a number.
+function numberOr(value: string, fallback: number) {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+// pdf-lib rotates around the bottom-left corner; this finds the corner that
+// keeps a w x h box centred on the page at the given angle.
+function centredAnchor(pageW: number, pageH: number, w: number, h: number, angleDeg: number): [number, number] {
+    const a = (angleDeg * Math.PI) / 180;
+    const dx = (w / 2) * Math.cos(a) - (h / 2) * Math.sin(a);
+    const dy = (w / 2) * Math.sin(a) + (h / 2) * Math.cos(a);
+    return [pageW / 2 - dx, pageH / 2 - dy];
+}
+
 export function setupWatermarkUI() {
     const watermarkTypeRadios = document.querySelectorAll('input[name="watermark-type"]');
     const textOptions = document.getElementById('text-watermark-options');
@@ -85,15 +101,17 @@ export async function addWatermark() {
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const angle = parseInt(document.getElementById('angle-text').value) || 0;
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-                const opacity = parseFloat(document.getElementById('opacity-text').value) || 0.3;
+                const opacity = numberOr(document.getElementById('opacity-text').value, 0.3);
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const colorHex = document.getElementById('text-color').value;
                 const textColor = hexToRgb(colorHex);
                 const textWidth = watermarkAsset.widthOfTextAtSize(text, fontSize);
                 
+                const textHeight = watermarkAsset.heightAtSize(fontSize, { descender: false });
+                const [tx, ty] = centredAnchor(width, height, textWidth, textHeight, angle);
                 page.drawText(text, {
-                    x: (width - textWidth) / 2,
-                    y: height / 2,
+                    x: tx,
+                    y: ty,
                     font: watermarkAsset,
                     size: fontSize,
                     color: rgb(textColor.r, textColor.g, textColor.b),
@@ -105,15 +123,16 @@ export async function addWatermark() {
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const angle = parseInt(document.getElementById('angle-image').value) || 0;
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-                const opacity = parseFloat(document.getElementById('opacity-image').value) || 0.3;
+                const opacity = numberOr(document.getElementById('opacity-image').value, 0.3);
                 
                 const scale = 0.5;
                 const imgWidth = watermarkAsset.width * scale;
                 const imgHeight = watermarkAsset.height * scale;
 
+                const [ix, iy] = centredAnchor(width, height, imgWidth, imgHeight, angle);
                 page.drawImage(watermarkAsset, {
-                    x: (width - imgWidth) / 2,
-                    y: (height - imgHeight) / 2,
+                    x: ix,
+                    y: iy,
                     width: imgWidth,
                     height: imgHeight,
                     opacity: opacity,
