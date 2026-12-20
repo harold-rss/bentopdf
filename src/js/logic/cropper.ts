@@ -211,8 +211,9 @@ async function performFlatteningCrop(cropData: any) {
 
             const pngBytes = await new Promise(res => finalCanvas.toBlob(blob => blob.arrayBuffer().then(res), 'image/png'));
             const embeddedImage = await newPdfDoc.embedPng(pngBytes as ArrayBuffer);
-            const newPage = newPdfDoc.addPage([finalWidth, finalHeight]);
-            newPage.drawImage(embeddedImage, { x: 0, y: 0, width: finalWidth, height: finalHeight });
+            // Rendered at 2.5x for quality; the page keeps its real size.
+            const newPage = newPdfDoc.addPage([finalWidth / 2.5, finalHeight / 2.5]);
+            newPage.drawImage(embeddedImage, { x: 0, y: 0, width: finalWidth / 2.5, height: finalHeight / 2.5 });
         } else {
             const [copiedPage] = await newPdfDoc.copyPages(sourcePdfDocForCopying, [i]);
             newPdfDoc.addPage(copiedPage);

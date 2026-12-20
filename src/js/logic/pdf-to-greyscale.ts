@@ -44,8 +44,10 @@ export async function pdfToGreyscale() {
             }, 'image/png'));
 
             const image = await newPdfDoc.embedPng(imageBytes as Uint8Array);
-            const newPage = newPdfDoc.addPage([image.width, image.height]);
-            newPage.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+            // Rendered at 1.5x for quality; the page keeps its original size.
+            const [w, h] = [image.width / 1.5, image.height / 1.5];
+            const newPage = newPdfDoc.addPage([w, h]);
+            newPage.drawImage(image, { x: 0, y: 0, width: w, height: h });
         }
         const newPdfBytes = await newPdfDoc.save();
         downloadFile(new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' }), 'greyscale.pdf');

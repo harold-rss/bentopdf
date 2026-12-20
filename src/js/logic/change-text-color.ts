@@ -129,8 +129,10 @@ export async function changeTextColor() {
             }, 'image/png'));
             
             const pngImage = await newPdfDoc.embedPng(pngImageBytes as ArrayBuffer);
-            const newPage = newPdfDoc.addPage([viewport.width, viewport.height]);
-            newPage.drawImage(pngImage, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+            // Rendered at 2x for quality; the page keeps its original size.
+            const [w, h] = [viewport.width / 2, viewport.height / 2];
+            const newPage = newPdfDoc.addPage([w, h]);
+            newPage.drawImage(pngImage, { x: 0, y: 0, width: w, height: h });
         }
 
         const newPdfBytes = await newPdfDoc.save();

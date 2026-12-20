@@ -4,7 +4,7 @@ import { state } from '../state.js';
 import * as pdfjsLib from 'pdfjs-dist';
 
 
-import { PDFDocument, PDFName, PDFDict, PDFStream, PDFNumber } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFStream, PDFNumber, PDFArray } from 'pdf-lib';
 
 function dataUrlToBytes(dataUrl: any) {
     const base64 = dataUrl.split(',')[1];
@@ -15,6 +15,22 @@ function dataUrlToBytes(dataUrl: any) {
         bytes[i] = binaryString.charCodeAt(i);
     }
     return bytes;
+}
+
+function isPlainJpeg(pdfDoc: any, stream: PDFStream) {
+    const filter = stream.dict.lookup(PDFName.of('Filter'));
+    const filters = filter instanceof PDFArray ? filter.asArray() : [filter];
+    if (filters.length !== 1 || filters[0] !== PDFName.of('DCTDecode')) return false;
+    if (stream.dict.has(PDFName.of('Decode'))) return false;
+    if (stream.dict.has(PDFName.of('ImageMask'))) return false;
+    const cs = stream.dict.lookup(PDFName.of('ColorSpace'));
+    if (cs === PDFName.of('DeviceRGB') || cs === PDFName.of('DeviceGray')) return true;
+    if (cs instanceof PDFArray && cs.get(0) === PDFName.of('ICCBased')) {
+        const profile = pdfDoc.context.lookup(cs.get(1));
+        const n = profile instanceof PDFStream ? profile.dict.lookup(PDFName.of('N')) : undefined;
+        return n instanceof PDFNumber && (n.asNumber() === 3 || n.asNumber() === 1);
+    }
+    return false;
 }
 
 async function performSmartCompression(arrayBuffer: any, settings: any) {
@@ -47,6 +63,11 @@ async function performSmartCompression(arrayBuffer: any, settings: any) {
             if (!(stream instanceof PDFStream) || stream.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
 
             try {
+                // Only plain RGB or grey JPEGs are safe to re-encode in the browser:
+                // other filters are raw pixel data an <img> cannot read, and CMYK,
+                // Indexed or Separation images, or a /Decode array, come out with
+                // wrong or inverted colours once re-encoded as RGB.
+                if (!isPlainJpeg(pdfDoc, stream)) continue;
                 const imageBytes = stream.getContents();
                 if (imageBytes.length < settings.skipSize) continue;
 
@@ -117,16 +138,7 @@ async function performSmartCompression(arrayBuffer: any, settings: any) {
                         bestSize = jpegBytes.length;
                     }
 
-                    if (settings.tryWebP) {
-                        try {
-                            const webpDataUrl = canvas.toDataURL('image/webp', settings.quality);
-                            const webpBytes = dataUrlToBytes(webpDataUrl);
-                            if (webpBytes.length < bestSize) {
-                                bestBytes = webpBytes;
-                                bestSize = webpBytes.length;
-                            }
-                        } catch (e) { /* WebP not supported */ }
-                    }
+                    // WebP is not a PDF image format, so it is never tried.
 
                     if (bestBytes && bestSize < imageBytes.length * settings.threshold) {
                         (stream as any).contents = bestBytes;
@@ -137,9 +149,9 @@ async function performSmartCompression(arrayBuffer: any, settings: any) {
                         stream.dict.delete(PDFName.of('DecodeParms'));
                         stream.dict.set(PDFName.of('BitsPerComponent'), PDFNumber.of(8));
 
-                        if (settings.grayscale) {
-                            stream.dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceGray'));
-                        }
+                        // The canvas always gives an RGB (or grey) JPEG.
+                        stream.dict.set(PDFName.of('ColorSpace'), PDFName.of(settings.grayscale ? 'DeviceGray' : 'DeviceRGB'));
+                        stream.dict.delete(PDFName.of('Decode'));
                     }
                     URL.revokeObjectURL(imageUrl);
                 }
@@ -181,8 +193,10 @@ async function performLegacyCompression(arrayBuffer: any, settings: any) {
         // @ts-expect-error TS(2339) FIXME: Property 'arrayBuffer' does not exist on type 'unk... Remove this comment to see the full error message
         const jpegBytes = await jpegBlob.arrayBuffer();
         const jpegImage = await newPdfDoc.embedJpg(jpegBytes);
-        const newPage = newPdfDoc.addPage([viewport.width, viewport.height]);
-        newPage.drawImage(jpegImage, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+        // Rendered at settings.scale; the page keeps its original size.
+        const [w, h] = [viewport.width / settings.scale, viewport.height / settings.scale];
+        const newPage = newPdfDoc.addPage([w, h]);
+        newPage.drawImage(jpegImage, { x: 0, y: 0, width: w, height: h });
     }
     return await newPdfDoc.save();
 }

@@ -195,6 +195,10 @@ async function runOCR() {
                     }
                 });
             }
+
+            // The page was built in rendered pixels; scale it (image and text
+            // layer together) back to the original page size.
+            newPage.scale(1 / scale, 1 / scale);
             
             fullText += data.text + '\n\n';
         }
