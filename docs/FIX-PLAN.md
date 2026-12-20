@@ -84,6 +84,9 @@ Still open from this phase:
 - 20 Dec: getting stuck in a drawing mode (e.g. a polyline still being drawn). Every tool mode must be easy
   to leave: Escape, right-click, or clicking the active tool button again. Applies to shapes, polyline/polygon,
   ink, highlight, underline, strikethrough and every other tool mode in the editor.
+  - Same root cause, fix together: on the Insert tab, Signature and Image both show as active at once. Only one
+    tool may be active at a time across all tabs (picking one turns off the last). Panel toggles such as the
+    colour palette button are separate and may stay on.
 
 ## Phase 4: Harold's open items from 25 Nov
 
