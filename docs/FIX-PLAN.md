@@ -49,29 +49,30 @@ With the same Playwright setup, at 375x812 (phone), 768x1024 and 1366x768, and b
   Next skips pages). Use `.onclick =` instead of `addEventListener`.
 Screenshot each failure; fix CSS/handlers; add a Playwright smoke script under `scripts/`.
 
-## Phase 3: tool bugs found by reading the code (ranked; S/M/L = size)
+## Phase 3: tool bugs found by reading the code
 
-1. Encrypt / Change Permissions / Decrypt rasterize every page to JPEG (text, links, forms lost) and report
-   Success. Use real encryption (e.g. `@cantoo/pdf-lib` or qpdf-wasm). At minimum warn first. (L)
-2. PDFs with only an owner password (open with no password) are refused everywhere, and Decrypt refuses an
-   empty password. Accept empty password / auto-decrypt on load (`fileHandler.ts:22`, `decrypt.ts:12`). (S)
-3. Compress keeps `/ColorSpace DeviceCMYK` and `/Decode` on re-encoded RGB JPEGs: garbled colours
-   (`compress.ts:131-142`). Set DeviceRGB, drop `/Decode`, only recompress DCT images. (S)
-4. Rasterizing tools make pages physically bigger (page size set to canvas pixels): invert-colors, greyscale,
-   change-text-color, cropper, ocr-pdf, compress (Photon). Divide by render scale. (S-M)
-5. Crop lands wrong on rotated pages or with an existing CropBox (`cropper.ts:133-168`). (M)
-6. Page ranges: `3-1`, `5-20` on a 10-page file, `5-` are silently skipped. One shared parser in
-   `utils/helpers.ts` that clamps, flips and reports bad parts; use it in delete/extract/split/remove-annotations/merge. (S-M)
-7. Same-name collisions remain in alternate-merge (`:29/:84`), image-to-pdf (`:87`) and pdf-to-zip (`:17`). (S)
-8. Form Filler keeps only the last choice of a multi-select (`select()` per option), and `renderPage` has no
-   try/finally so an error leaves the loader up forever. (S)
-9. Desktop: edits made during a save are marked saved (`desktop.ts:77-83`); a failed save during close never
-   calls `saveAbandoned` (`desktop/main.cjs:340`); opening a file from Explorer can replace unsaved work without
-   asking (`main.cjs:190`, `desktop.ts:54`). (S)
-10. Smaller: fix-dimensions / change-background-color use `embedPage` (drops rotation, links, fields);
-    jpg/image-to-pdf ignore EXIF orientation; watermark opacity 0 becomes 0.3 and angled text rotates around its
-    corner; change-permissions counts unrelated checkboxes. (S each)
-11. Sign tool, Watermark etc. still mutate `state.pdfDoc` in place elsewhere (sign-pdf `:400`). Same copy fix. (S)
+All done on 20 Dec 2026 (commits f1c313e to the JPG/Image to PDF commit). 178 tests pass:
+- One shared page-range parser (`parsePageSelection` in `utils/helpers.ts`): reversed and open-ended ranges,
+  clamping, and bad parts reported to the user. Used by delete, extract, split, remove annotations, merge.
+- Same-name files kept apart in alternate merge, image to PDF, PDF to ZIP.
+- Encrypt / Decrypt / Change Permissions use `@cantoo/pdf-lib` (AES-256) on the real document; no more
+  JPEG pages. Owner-password-only PDFs open everywhere; Decrypt accepts an empty password.
+- Compress: only plain RGB/grey JPEGs re-encoded, colour space fixed, /Decode dropped, WebP off.
+- Rasterizing tools (invert, greyscale, text colour, destructive crop, OCR, legacy compress) keep page size.
+- Crop (keep quality) correct on turned pages and with an existing crop box.
+- Form Filler: multi-select keeps all choices, loader never sticks, failed fields named.
+- Crop and Form Filler no longer stack click handlers.
+- Desktop: edits during a save stay unsaved; failed/cancelled saves disarm a pending close; files opened from
+  Explorer never replace unsaved work.
+- Sign: signatures on turned pages read upright. Editor's own Download applies pending redactions first.
+- Watermark opacity 0 and centred rotation; background colour keeps links/fields/rotation; Fix page
+  dimensions lays out turned pages as seen; phone photos upright (EXIF orientation).
+
+Still open from this phase:
+- Fix page dimensions still uses `embedPage`, so links and form fields on resized pages are lost (layout is
+  right now). A fix would copy the page and change its MediaBox plus a content matrix instead.
+- `pdfkit` and `blob-stream` are no longer imported anywhere in `src/js`; remove them from `package.json` and
+  `vite.config.ts` (`optimizeDeps.include`) once a browser check confirms nothing else needs them.
 
 ## Phase 4: Harold's open items from 25 Nov
 
