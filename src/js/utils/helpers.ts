@@ -1,3 +1,4 @@
+import { degrees } from 'pdf-lib';
 const STANDARD_SIZES = {
     'A4': { width: 595.28, height: 841.89 },
     'Letter': { width: 612, height: 792 },
@@ -125,3 +126,62 @@ export function parsePageRanges(rangeString: any, totalPages: any): number[] {
     return parsePageSelection(rangeString, totalPages).indices;
 }
 
+
+/**
+ * The EXIF orientation of a JPEG (1 = upright, 3 = upside down, 6 = turn 90°
+ * clockwise to view, 8 = turn 90° anticlockwise), or 1 if it has none.
+ * Phone photos are usually stored sideways with one of these tags.
+ */
+export function jpegOrientation(data: ArrayBuffer | Uint8Array): number {
+    const b = data instanceof Uint8Array ? data : new Uint8Array(data);
+    if (b[0] !== 0xff || b[1] !== 0xd8) return 1;
+    let i = 2;
+    while (i + 4 < b.length && b[i] === 0xff) {
+        const marker = b[i + 1];
+        const len = (b[i + 2] << 8) | b[i + 3];
+        // APP1 holding "Exif\0\0"
+        if (marker === 0xe1 && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66) {
+            const t = i + 10; // TIFF header
+            const little = b[t] === 0x49;
+            const u16 = (o: number) => (little ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+            const u32 = (o: number) => (little
+                ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0
+                : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0);
+            const ifd = t + u32(t + 4);
+            const count = u16(ifd);
+            for (let e = 0; e < count; e++) {
+                const entry = ifd + 2 + e * 12;
+                if (entry + 10 > b.length) break;
+                if (u16(entry) === 0x0112) {
+                    const value = u16(entry + 8);
+                    return value >= 1 && value <= 8 ? value : 1;
+                }
+            }
+            return 1;
+        }
+        if (marker === 0xda) break; // image data starts: no EXIF before it
+        i += 2 + len;
+    }
+    return 1;
+}
+
+/**
+ * Adds a page showing the image the way it is meant to be seen, turning it
+ * for EXIF orientations 3, 6 and 8 (mirrored ones are shown unmirrored).
+ */
+export function addUprightImagePage(pdfDoc: any, image: any, orientation = 1) {
+    const { width: w, height: h } = image;
+    const turn = { 3: 180, 4: 180, 5: 90, 6: 90, 7: 270, 8: 270 }[orientation] ?? 0;
+    const sideways = turn === 90 || turn === 270;
+    const page = pdfDoc.addPage(sideways ? [h, w] : [w, h]);
+    // pdf-lib turns anticlockwise around the bottom-left corner.
+    const placement: Record<number, [number, number, number]> = {
+        0: [0, 0, 0],
+        90: [0, w, -90],
+        180: [w, h, 180],
+        270: [h, 0, 90],
+    };
+    const [x, y, angle] = placement[turn];
+    page.drawImage(image, { x, y, width: w, height: h, rotate: degrees(angle) });
+    return page;
+}

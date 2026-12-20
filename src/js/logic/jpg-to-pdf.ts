@@ -1,5 +1,5 @@
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile, readFileAsArrayBuffer } from '../utils/helpers.js';
+import { downloadFile, readFileAsArrayBuffer, jpegOrientation, addUprightImagePage } from '../utils/helpers.js';
 import { state } from '../state.js';
 
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
@@ -58,9 +58,12 @@ export async function jpgToPdf() {
     for (const file of state.files) {
       const originalBytes = await readFileAsArrayBuffer(file);
       let jpgImage;
+      let orientation = 1;
 
       try {
         jpgImage = await pdfDoc.embedJpg(originalBytes as Uint8Array);
+        // Re-encoded (sanitized) copies are already upright; originals may not be.
+        orientation = jpegOrientation(originalBytes as ArrayBuffer);
       } catch (e) {
         // @ts-expect-error TS(2554) FIXME: Expected 2 arguments, but got 1.
         showAlert(`Direct JPG embedding failed for ${file.name}, attempting to sanitize...`);
@@ -73,13 +76,7 @@ export async function jpgToPdf() {
         }
       }
 
-      const page = pdfDoc.addPage([jpgImage.width, jpgImage.height]);
-      page.drawImage(jpgImage, {
-        x: 0,
-        y: 0,
-        width: jpgImage.width,
-        height: jpgImage.height,
-      });
+      addUprightImagePage(pdfDoc, jpgImage, orientation);
     }
 
     const pdfBytes = await pdfDoc.save();

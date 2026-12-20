@@ -396,3 +396,36 @@ describe('Change background colour', () => {
         expect(hasText(out, 0, 'BG-P1')).toBe(true);
     });
 });
+
+describe('Photos to PDF', () => {
+    // A 1x1 JPEG header with an EXIF orientation tag (big-endian TIFF).
+    function jpegWithOrientation(value: number) {
+        const tiff = [0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0];
+        const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+        const len = app1.length + 2;
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, len >> 8, len & 0xff, ...app1, 0xff, 0xda, 0, 2]);
+    }
+
+    it('reads the EXIF orientation of a phone photo', async () => {
+        const { jpegOrientation } = await import('@/js/utils/helpers');
+        expect(jpegOrientation(jpegWithOrientation(6))).toBe(6);
+        expect(jpegOrientation(jpegWithOrientation(3))).toBe(3);
+        expect(jpegOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2]))).toBe(1);
+    });
+
+    it('turns a sideways photo upright on a page of the right shape', async () => {
+        const { addUprightImagePage } = await import('@/js/utils/helpers');
+        const doc = await PDFDocument.create();
+        const fake = { width: 400, height: 300 } as any;
+        // drawImage needs a real image; check the page shape only.
+        const page = doc.addPage();
+        vi.spyOn(doc, 'addPage').mockImplementation(((size: [number, number]) => {
+            page.setSize(size[0], size[1]);
+            (page as any).drawImage = vi.fn();
+            return page;
+        }) as any);
+        addUprightImagePage(doc, fake, 6);
+        expect([page.getWidth(), page.getHeight()]).toEqual([300, 400]);
+        expect((page as any).drawImage).toHaveBeenCalledWith(fake, expect.objectContaining({ x: 0, y: 400 }));
+    });
+});

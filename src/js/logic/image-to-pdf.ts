@@ -1,5 +1,5 @@
 import { showLoader, hideLoader, showAlert } from '../ui.js';
-import { downloadFile, readFileAsArrayBuffer } from '../utils/helpers.js';
+import { downloadFile, readFileAsArrayBuffer, jpegOrientation, addUprightImagePage } from '../utils/helpers.js';
 import { state } from '../state.js';
 
 import { PDFDocument as PDFLibDocument } from 'pdf-lib';
@@ -90,10 +90,13 @@ export async function imageToPdf() {
         for (const file of sortedFiles) {
             const fileBuffer = await readFileAsArrayBuffer(file);
             let image;
+            let orientation = 1;
 
             if (file.type === 'image/jpeg') {
                 try {
                     image = await pdfDoc.embedJpg(fileBuffer as Uint8Array);
+                    // Re-encoded (sanitized) copies are already upright; originals may not be.
+                    orientation = jpegOrientation(fileBuffer as ArrayBuffer);
                 } catch (e) {
                     console.warn(`Direct JPG embedding failed for ${file.name}, sanitizing to JPG...`);
                     const sanitizedBytes = await sanitizeImageAsJpeg(fileBuffer);
@@ -114,8 +117,7 @@ export async function imageToPdf() {
                 image = await pdfDoc.embedPng(sanitizedBytes as Uint8Array);
             }
 
-            const page = pdfDoc.addPage([image.width, image.height]);
-            page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+            addUprightImagePage(pdfDoc, image, orientation);
         }
 
         if (pdfDoc.getPageCount() === 0) {
