@@ -61,3 +61,17 @@ Goal (Harold): far fewer tools, grouped under top tabs, dark teal, simple and cl
   instead of adding a second app. The install folder and the name in Installed apps change to PurplePDF.
   Electron keeps settings under the product name, so saved signatures and settings start fresh once.
 - Android: keep the package id so the new APK updates the old app in place.
+
+## Links in the editor (Harold, 20 Dec)
+
+- Seen: clicking a contents-page entry selects the link as an editable box (handles, delete, "Go to Link"),
+  and "Go to Link" does nothing.
+- Why it selects: the editor's annotation layer treats links as ordinary annotations because nothing is locked
+  (`annotations.locked` defaults to `LockModeType.None`). Locked annotations let the click through, and the
+  editor's LinkLockedMode then follows the link.
+- Why Go to Link does nothing (from `navigateTargetMethod` in `@embedpdf/plugin-annotation`): when the link's
+  target has no resolved page it returns "unsupported" and nothing happens. Contents pages made by Word use
+  named destinations (e.g. `_Toc123`), which most likely come through unresolved. Not confirmed without his file.
+- Proposed fix: lock link annotations so a plain click follows the link (jump to the page, or open the web
+  address), with no selection box; resolve named destinations with pdf.js when the editor can't, then scroll
+  to that page. Links can only be selected for editing in an explicit edit mode, if at all.
