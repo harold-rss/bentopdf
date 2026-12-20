@@ -39,6 +39,9 @@ declare global {
 let documentName = 'document.pdf';
 let dirty = false;
 let saving = false;
+// Counts edits, so a save only clears the unsaved mark if nothing changed
+// while it was being written.
+let changeCount = 0;
 
 function setDirty(value: boolean) {
     if (dirty === value) return;
@@ -52,6 +55,8 @@ function editorIsOpen() {
 
 /** Opens a PDF handed over by the shell (double-click, File > Open) in the editor. */
 export function openInEditor(file: { name: string; data: Uint8Array }) {
+    if (dirty && editorIsOpen() && !window.confirm(`Open ${file.name}? The document open now has unsaved changes, which will be lost.`)) return;
+    setDirty(false);
     setupToolInterface('edit');
     const input = document.getElementById('file-input') as HTMLInputElement | null;
     if (!input) return;
@@ -74,12 +79,24 @@ async function save(saveAs: boolean) {
         const { getEditorPdfBytes } = await import('./utils/pdf-editor.js');
         const bytes = await getEditorPdfBytes();
         if (!bytes) throw new Error('The editor returned no document.');
+        const savedAt = changeCount;
         let result = saveAs ? await desktop.saveAs(bytes, documentName) : await desktop.save(bytes);
         // No file on disk yet (for example a dropped file): ask where to save.
         if (!result.ok && result.reason === 'no-document') result = await desktop.saveAs(bytes, documentName);
         if (result.ok) {
             if (result.name) documentName = result.name;
-            setDirty(false);
+            if (changeCount === savedAt) {
+                setDirty(false);
+            } else {
+                // Edited while saving: the file on disk is behind. The shell
+                // cleared its mark when the write finished, so set it again.
+                dirty = true;
+                desktop.setDirty(true);
+            }
+        } else {
+            // Cancelled or failed: a close that was waiting on this save must
+            // not fire on a later, unrelated save.
+            desktop.saveAbandoned();
         }
     } catch (err) {
         console.error(err);
@@ -109,7 +126,7 @@ export async function initDesktop() {
         dirty = false;
         root.classList.add('editor-open');
     });
-    window.addEventListener('pdf-editor:changed', () => setDirty(true));
+    window.addEventListener('pdf-editor:changed', () => { changeCount++; setDirty(true); });
     window.addEventListener('pdf-editor:closed', () => {
         if (!root.classList.contains('editor-open')) return;
         root.classList.remove('editor-open');

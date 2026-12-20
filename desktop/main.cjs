@@ -187,7 +187,9 @@ async function openDocument(filePath, preferredWindow) {
     // Reuse a window that has no document; otherwise open a new one, so an
     // open document is never replaced.
     const candidates = preferredWindow ? [preferredWindow, ...BrowserWindow.getAllWindows()] : BrowserWindow.getAllWindows();
-    const empty = candidates.find((w) => windows.get(w.id) && !windows.get(w.id).docPath && !w.webContents.isLoading());
+    // A window with unsaved edits is never reused, even if its document has no
+    // path on disk (for example a dropped file).
+    const empty = candidates.find((w) => windows.get(w.id) && !windows.get(w.id).docPath && !windows.get(w.id).dirty && !w.webContents.isLoading());
     if (empty) {
         try {
             const doc = await readDocument(filePath);
