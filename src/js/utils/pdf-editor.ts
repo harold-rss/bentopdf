@@ -53,10 +53,38 @@ async function watchForChanges(container: any) {
             if (event?.type !== 'loaded') changed();
         });
         capability(registry, 'form')?.onFieldValueChange?.(changed);
+        guardDownload(registry);
         window.dispatchEvent(new CustomEvent('pdf-editor:ready'));
     } catch (err) {
         console.error(err);
     }
+}
+
+// The editor's own Download button saves the file as it is. Redactions that
+// were marked but not applied would leave the app with the text still in
+// it, so apply them first, exactly as the app's own Save does.
+function guardDownload(registry: any) {
+    const commands = capability(registry, 'commands');
+    if (!commands?.registerCommand) return;
+    commands.registerCommand({
+        id: 'document:export',
+        labelKey: 'document.export',
+        icon: 'download',
+        categories: ['document', 'document-export'],
+        action: async ({ registry: reg, documentId }: any) => {
+            try {
+                const redaction = capability(reg, 'redaction')?.forDocument?.(documentId);
+                if (redaction?.getState?.()?.pendingCount > 0) {
+                    const applied = await redaction.commitAllPending().toPromise();
+                    if (applied === false) throw new Error('Could not apply the marked redactions.');
+                }
+                capability(reg, 'export')?.forDocument(documentId).download();
+            } catch (err) {
+                console.error(err);
+                window.alert('The marked redactions could not be applied, so the file was not downloaded.');
+            }
+        },
+    });
 }
 
 export function closePdfEditor() {
