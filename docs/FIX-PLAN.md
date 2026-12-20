@@ -92,6 +92,9 @@ Still open from this phase:
   gives one PDF per page. Proposed: in range mode each comma-separated part becomes its own PDF
   (e.g. "1-3, 4-6" gives two files in a ZIP), add a "Split every N pages" mode, and rename the modes so the
   result is clear before pressing the button. Needs a grouped range parser (parsePageSelection merges parts).
+  - Harold: the "How it works" box under Extract by Page Range reads as if each comma part becomes its own
+    file. Make the default range mode do exactly that (each comma part its own PDF, in a ZIP), and make every
+    mode's help text say exactly what comes out (how many files, which pages in each).
 
 ## Phase 4: Harold's open items from 25 Nov
 
