@@ -79,6 +79,8 @@ Still open from this phase:
 - 20 Dec: remove the Blend Mode dropdown from the editor's annotation side panel; too complex, the top
   toolbar buttons are enough. Suggested approach: hide the control and fix blend mode in code, highlights
   on Multiply (keeps text readable), everything else Normal.
+- 20 Dec: the button at the right end of the editor toolbar that shows who did what on the document
+  (comments/activity panel toggle) should move off the toolbar into a side-panel button.
 
 ## Phase 4: Harold's open items from 25 Nov
 
