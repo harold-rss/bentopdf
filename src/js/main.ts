@@ -1,4 +1,4 @@
-import { categories } from './config/tools.js';
+import { categories, type Tool } from './config/tools.js';
 import { dom, switchView, hideAlert } from './ui.js';
 import { setupToolInterface } from './handlers/toolSelectionHandler.js';
 import { createIcons, icons } from 'lucide';
@@ -8,87 +8,123 @@ import "./fonts.js";
 import { initDesktop } from "./desktop.js";
 import { initMobile } from "./mobile.js";
 
+// Home screen: one tab per group, the group's tools as cards. Searching shows
+// matching tools from every tab. A card with choices opens a short list.
+let activeTab = 0;
+
+function toolCard(tool: Tool) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'tool-card bg-gray-800 rounded-xl p-4 cursor-pointer flex flex-col items-center justify-center text-center';
+    card.dataset.toolId = tool.id;
+    const icon = document.createElement('i');
+    icon.className = 'w-10 h-10 mb-3 text-indigo-400';
+    icon.setAttribute('data-lucide', tool.icon);
+    const name = document.createElement('h3');
+    name.className = 'font-semibold text-white';
+    name.textContent = tool.name;
+    const subtitle = document.createElement('p');
+    subtitle.className = 'text-xs text-gray-400 mt-1 px-2';
+    subtitle.textContent = tool.subtitle;
+    card.append(icon, name, subtitle);
+    return card;
+}
+
+function renderHome() {
+    const grid = dom.toolGrid;
+    let tabs = document.getElementById('tool-tabs');
+    if (!tabs) {
+        tabs = document.createElement('div');
+        tabs.id = 'tool-tabs';
+        tabs.setAttribute('role', 'tablist');
+        tabs.className = 'flex flex-wrap justify-center gap-2 mb-8';
+        grid.parentElement.insertBefore(tabs, grid);
+    }
+    const search = (document.getElementById('search-bar') as HTMLInputElement | null)?.value.trim().toLowerCase() ?? '';
+
+    tabs.textContent = '';
+    categories.forEach((category, index) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        const selected = !search && index === activeTab;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.className = `flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition-colors ${selected ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+        const icon = document.createElement('i');
+        icon.className = 'w-4 h-4';
+        icon.setAttribute('data-lucide', category.icon);
+        tab.append(icon, category.name);
+        tab.onclick = () => {
+            activeTab = index;
+            const bar = document.getElementById('search-bar') as HTMLInputElement | null;
+            if (bar) bar.value = '';
+            renderHome();
+        };
+        tabs.appendChild(tab);
+    });
+
+    grid.textContent = '';
+    const matches = (tool: Tool) => [tool.name, tool.subtitle, ...(tool.choices ?? []).flatMap(c => [c.name, c.subtitle])]
+        .some(text => text.toLowerCase().includes(search));
+    const shown = search
+        ? categories.flatMap(c => c.tools).filter(matches)
+        : categories[activeTab].tools;
+    shown.forEach(tool => grid.appendChild(toolCard(tool)));
+    if (shown.length === 0) {
+        const none = document.createElement('p');
+        none.className = 'col-span-full text-center text-gray-400';
+        none.textContent = 'No tool matches that search.';
+        grid.appendChild(none);
+    }
+    createIcons({ icons });
+}
+
+// "What do you want to do?" for a card that groups several tools.
+function openChoices(tool: Tool) {
+    dom.toolContent.textContent = '';
+    const heading = document.createElement('h2');
+    heading.className = 'text-2xl font-bold text-white mb-2';
+    heading.textContent = tool.name;
+    const lead = document.createElement('p');
+    lead.className = 'mb-6 text-gray-400';
+    lead.textContent = 'What do you want to do?';
+    const list = document.createElement('div');
+    list.className = 'space-y-3';
+    for (const choice of tool.choices ?? []) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'w-full text-left p-4 rounded-lg bg-gray-700 border border-gray-600 hover:border-indigo-500 transition-colors';
+        const name = document.createElement('span');
+        name.className = 'block font-semibold text-white';
+        name.textContent = choice.name;
+        const sub = document.createElement('span');
+        sub.className = 'block text-sm text-gray-400 mt-1';
+        sub.textContent = choice.subtitle;
+        button.append(name, sub);
+        button.onclick = () => setupToolInterface(choice.id);
+        list.appendChild(button);
+    }
+    dom.toolContent.append(heading, lead, list);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    switchView('tool');
+}
+
 const init = () => {
     pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
         'pdfjs-dist/build/pdf.worker.min.mjs',
         import.meta.url
     ).toString();
 
-    dom.toolGrid.textContent = '';
+    renderHome();
 
-    categories.forEach(category => {
-        const categoryGroup = document.createElement('div');
-        categoryGroup.className = 'category-group col-span-full';
-
-        const title = document.createElement('h2');
-        title.className = 'text-xl font-bold text-indigo-400 mb-4 mt-8 first:mt-0';
-        title.textContent = category.name; 
-
-        const toolsContainer = document.createElement('div');
-        toolsContainer.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6';
-
-        category.tools.forEach(tool => {
-            const toolCard = document.createElement('div');
-            toolCard.className = 'tool-card bg-gray-800 rounded-xl p-4 cursor-pointer flex flex-col items-center justify-center text-center';
-            toolCard.dataset.toolId = tool.id; 
-
-            const icon = document.createElement('i');
-            icon.className = 'w-10 h-10 mb-3 text-indigo-400';
-            icon.setAttribute('data-lucide', tool.icon);
-
-            const toolName = document.createElement('h3');
-            toolName.className = 'font-semibold text-white';
-            toolName.textContent = tool.name; 
-
-            toolCard.append(icon, toolName);
-
-            if (tool.subtitle) {
-                const toolSubtitle = document.createElement('p');
-                toolSubtitle.className = 'text-xs text-gray-400 mt-1 px-2';
-                toolSubtitle.textContent = tool.subtitle; 
-                toolCard.appendChild(toolSubtitle);
-            }
-
-            toolsContainer.appendChild(toolCard);
-        });
-
-        categoryGroup.append(title, toolsContainer);
-        dom.toolGrid.appendChild(categoryGroup);
-    });
-
-    const searchBar = document.getElementById('search-bar');
-    const categoryGroups = dom.toolGrid.querySelectorAll('.category-group');
-
-    searchBar.addEventListener('input', () => {
-        // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-        const searchTerm = searchBar.value.toLowerCase().trim();
-
-        categoryGroups.forEach(group => {
-            const toolCards = group.querySelectorAll('.tool-card');
-            let visibleToolsInCategory = 0;
-
-            toolCards.forEach(card => {
-                const toolName = card.querySelector('h3').textContent.toLowerCase();
-                const toolSubtitle = card.querySelector('p')?.textContent.toLowerCase() || '';
-                const isMatch = toolName.includes(searchTerm) || toolSubtitle.includes(searchTerm);
-
-                card.classList.toggle('hidden', !isMatch);
-                if (isMatch) {
-                    visibleToolsInCategory++;
-                }
-            });
-
-            group.classList.toggle('hidden', visibleToolsInCategory === 0);
-        });
-    });
+    document.getElementById('search-bar')?.addEventListener('input', renderHome);
 
     dom.toolGrid.addEventListener('click', (e) => {
-        // @ts-expect-error TS(2339) FIXME: Property 'closest' does not exist on type 'EventTa... Remove this comment to see the full error message
-        const card = e.target.closest('.tool-card');
-        if (card) {
-            const toolId = card.dataset.toolId;
-            setupToolInterface(toolId);
-        }
+        const card = (e.target as HTMLElement).closest('.tool-card') as HTMLElement | null;
+        if (!card) return;
+        const tool = categories.flatMap(c => c.tools).find(t => t.id === card.dataset.toolId);
+        if (tool?.choices) openChoices(tool);
+        else if (tool) setupToolInterface(tool.id);
     });
     dom.backToGridBtn.addEventListener('click', () => switchView('grid'));
     dom.alertOkBtn.addEventListener('click', hideAlert);

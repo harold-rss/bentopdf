@@ -562,3 +562,19 @@ details[open]>summary .icon {
     font-size: 0.9rem;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
 }
+
+/* PurplePDF wordmark: "Purple" and "PDF" overlap and blend where they meet. */
+.wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    letter-spacing: -0.01em;
+}
+.wordmark .wm-purple {
+    color: #B57BD0;
+}
+.wordmark .wm-pdf {
+    color: #2BB3A3;
+    margin-left: -0.32em;
+    mix-blend-mode: screen;
+    font-weight: 800;
+}

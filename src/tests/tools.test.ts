@@ -50,3 +50,15 @@ describe('Tool Categories Configuration', () => {
     });
   });
 });
+describe('PurplePDF home screen', () => {
+  it('has 5 tabs and 19 tools', () => {
+    expect(categories.map(c => c.name)).toEqual(['Edit', 'Pages', 'Merge & Split', 'Convert', 'Protect']);
+    expect(categories.flatMap(c => c.tools)).toHaveLength(19);
+  });
+
+  it('opens only screens that exist', async () => {
+    const { toolTemplates } = await import('@/js/ui');
+    const ids = categories.flatMap(c => c.tools).flatMap(t => (t.choices ? t.choices.map(ch => ch.id) : [t.id]));
+    for (const id of ids) expect(toolTemplates, id).toHaveProperty(id);
+  });
+});

@@ -1,107 +1,145 @@
-// This file centralizes the definition of all available tools, organized by category.
-export const categories = [
-        {
-        name: 'Popular Tools',
+// The home screen: 5 top tabs, 19 tools. Harold's rule for PurplePDF is
+// "simple and clear", so overlapping tools are grouped behind one card.
+// A card with `choices` opens a short "what do you want to do?" list; each
+// choice is one of the app's tool screens (its id in toolTemplates).
+
+export type ToolChoice = { id: string; name: string; subtitle: string };
+export type Tool = { id: string; name: string; icon: string; subtitle: string; choices?: ToolChoice[] };
+export type Category = { name: string; icon: string; tools: Tool[] };
+
+export const categories: Category[] = [
+    {
+        name: 'Edit',
+        icon: 'pencil',
         tools: [
-            { id: 'merge', name: 'Merge PDF', icon: 'combine', subtitle: 'Combine multiple PDFs into one file.' },
-            { id: 'split', name: 'Split PDF', icon: 'scissors', subtitle: 'Extract a range of pages into a new PDF.' },
-            { id: 'compress', name: 'Compress PDF', icon: 'zap', subtitle: 'Reduce the file size of your PDF.' },
-            { id: 'edit', name: 'PDF Editor', icon: 'pocket-knife', subtitle: 'Annotate, highlight, redact, comment, add shapes/images, search, and view PDFs' },
-            { id: 'jpg-to-pdf', name: 'JPG to PDF', icon: 'image-up', subtitle: 'Create a PDF from one or more JPG images.' },
-            { id: 'sign-pdf', name: 'Sign PDF', icon: 'pen-tool', subtitle: 'Draw, type, or upload your signature.' },
-            { id: 'cropper', name: 'Crop PDF', icon: 'crop', subtitle: 'Trim the margins of every page in your PDF.' },
-            { id: 'extract-pages', name: 'Extract Pages', icon: 'ungroup', subtitle: 'Save a selection of pages as new files.' },
-            { id: 'duplicate-organize', name: 'Duplicate & Organize', icon: 'files', subtitle: 'Duplicate, reorder, and delete pages.' },
-            { id: 'delete-pages', name: 'Delete Pages', icon: 'trash-2', subtitle: 'Remove specific pages from your document.' },
-        ]
+            { id: 'edit', name: 'PDF Editor', icon: 'file-pen-line', subtitle: 'View, highlight, comment, redact, sign and fill in forms.' },
+            { id: 'compare-pdfs', name: 'Compare', icon: 'git-compare', subtitle: 'See two versions side by side.' },
+        ],
     },
     {
-        name: 'Edit & Annotate',
+        name: 'Pages',
+        icon: 'files',
         tools: [
-            { id: 'edit', name: 'PDF Editor', icon: 'pocket-knife', subtitle: 'Annotate, highlight, redact, comment, add shapes/images, search, and view PDFs.' },
-            // { id: 'crop', name: 'Crop PDF', icon: 'crop', subtitle: 'Trim the margins of every page in your PDF.' },
-            { id: 'add-page-numbers', name: 'Page Numbers', icon: 'list-ordered', subtitle: 'Insert page numbers into your document.' },
-            { id: 'add-watermark', name: 'Add Watermark', icon: 'droplets', subtitle: 'Stamp text or an image over your PDF pages.' },
-            { id: 'add-header-footer', name: 'Header & Footer', icon: 'pilcrow', subtitle: 'Add text to the top and bottom of pages.' },
-            { id: 'invert-colors', name: 'Invert Colors', icon: 'contrast', subtitle: 'Create a "dark mode" version of your PDF.' },
-            { id: 'change-background-color', name: 'Background Color', icon: 'palette', subtitle: 'Change the background color of your PDF.' },
-            { id: 'change-text-color', name: 'Change Text Color', icon: 'type', subtitle: 'Change the color of text in your PDF.' },
-            { id: 'sign-pdf', name: 'Sign PDF', icon: 'pen-tool', subtitle: 'Draw, type, or upload your signature.' },
-            { id: 'remove-annotations', name: 'Remove Annotations', icon: 'eraser', subtitle: 'Strip comments, highlights, and links.' },
-            { id: 'cropper', name: 'Crop PDF', icon: 'crop', subtitle: 'Trim the margins of every page in your PDF.' },
-            { id: 'form-filler', name: 'PDF Form Filler', icon: 'square-pen', subtitle: 'Fill in forms directly in the browser.' },
-            { id: 'remove-blank-pages', name: 'Remove Blank Pages', icon: 'file-minus-2', subtitle: 'Automatically detect and delete blank pages.' },
-        ]
+            {
+                id: 'choose:organize', name: 'Organize pages', icon: 'layout-grid', subtitle: 'Move, copy, delete, rotate or add pages.',
+                choices: [
+                    { id: 'duplicate-organize', name: 'Move, copy or delete pages', subtitle: 'Drag pages into a new order, copy or remove them.' },
+                    { id: 'rotate', name: 'Rotate pages', subtitle: 'Turn pages a quarter turn at a time.' },
+                    { id: 'add-blank-page', name: 'Add a blank page', subtitle: 'Insert an empty page where you want it.' },
+                    { id: 'remove-blank-pages', name: 'Remove blank pages', subtitle: 'Find and delete empty pages.' },
+                    { id: 'reverse-pages', name: 'Reverse the order', subtitle: 'Last page first.' },
+                ],
+            },
+            { id: 'cropper', name: 'Crop', icon: 'crop', subtitle: 'Trim the edges of pages.' },
+            {
+                id: 'choose:numbers', name: 'Numbers & headers', icon: 'list-ordered', subtitle: 'Page numbers, headers and footers.',
+                choices: [
+                    { id: 'add-page-numbers', name: 'Page numbers', subtitle: 'Number every page.' },
+                    { id: 'add-header-footer', name: 'Header & footer', subtitle: 'Text at the top or bottom of pages.' },
+                ],
+            },
+            { id: 'add-watermark', name: 'Watermark', icon: 'droplets', subtitle: 'Text or a picture across every page.' },
+            {
+                id: 'choose:page-size', name: 'Page size', icon: 'ruler', subtitle: 'Check page sizes or make them all the same.',
+                choices: [
+                    { id: 'fix-dimensions', name: 'Make all pages the same size', subtitle: 'For example, all A4.' },
+                    { id: 'page-dimensions', name: 'See page sizes', subtitle: 'Size and orientation of each page.' },
+                ],
+            },
+            {
+                id: 'choose:smaller', name: 'Make smaller', icon: 'zap', subtitle: 'Reduce the file size.',
+                choices: [
+                    { id: 'compress', name: 'Compress', subtitle: 'Smaller file, same look.' },
+                    { id: 'pdf-to-greyscale', name: 'Greyscale', subtitle: 'Black and white only, often much smaller.' },
+                ],
+            },
+        ],
     },
     {
-        name: 'Convert to PDF',
+        name: 'Merge & Split',
+        icon: 'combine',
         tools: [
-            { id: 'image-to-pdf', name: 'Image to PDF', icon: 'images', subtitle: 'Combine various images into one PDF.' },
-            { id: 'jpg-to-pdf', name: 'JPG to PDF', icon: 'image-up', subtitle: 'Create a PDF from one or more JPG images.' },
-            { id: 'png-to-pdf', name: 'PNG to PDF', icon: 'image-up', subtitle: 'Create a PDF from one or more PNG images.' },
-            { id: 'webp-to-pdf', name: 'WebP to PDF', icon: 'image-up', subtitle: 'Create a PDF from one or more WebP images.' },
-            { id: 'svg-to-pdf', name: 'SVG to PDF', icon: 'pen-tool', subtitle: 'Create a PDF from one or more SVG images.' },
-            { id: 'bmp-to-pdf', name: 'BMP to PDF', icon: 'image', subtitle: 'Create a PDF from one or more BMP images.' },
-            { id: 'heic-to-pdf', name: 'HEIC to PDF', icon: 'smartphone', subtitle: 'Create a PDF from one or more HEIC images.' },
-            { id: 'tiff-to-pdf', name: 'TIFF to PDF', icon: 'layers', subtitle: 'Create a PDF from one or more TIFF images.' },
-            { id: 'txt-to-pdf', name: 'Text to PDF', icon: 'file-pen', subtitle: 'Convert a plain text file into a PDF.' },
-            // { id: 'md-to-pdf', name: 'Markdown to PDF', icon: 'file-text', subtitle: 'Convert a Markdown file into a PDF.' },
-            // { id: 'scan-to-pdf', name: 'Scan to PDF', icon: 'camera', subtitle: 'Use your camera to create a scanned PDF.' },
-            // { id: 'word-to-pdf', name: 'Word to PDF', icon: 'file-text', subtitle: 'Convert .docx documents to PDF.' },
-        ]
+            {
+                id: 'choose:merge', name: 'Merge', icon: 'combine', subtitle: 'Join PDFs into one.',
+                choices: [
+                    { id: 'merge', name: 'One after the other', subtitle: 'File 1, then file 2, and so on.' },
+                    { id: 'alternate-merge', name: 'Mix pages', subtitle: 'Page 1 of each file, then page 2 of each, and so on.' },
+                ],
+            },
+            { id: 'split', name: 'Split', icon: 'scissors', subtitle: 'Cut one PDF into several files.' },
+        ],
     },
     {
-        name: 'Convert from PDF',
+        name: 'Convert',
+        icon: 'repeat',
         tools: [
-            { id: 'pdf-to-jpg', name: 'PDF to JPG', icon: 'file-image', subtitle: 'Convert each PDF page into a JPG image.' },
-            { id: 'pdf-to-png', name: 'PDF to PNG', icon: 'file-image', subtitle: 'Convert each PDF page into a PNG image.' },
-            { id: 'pdf-to-webp', name: 'PDF to WebP', icon: 'file-image', subtitle: 'Convert each PDF page into a WebP image.' },
-            { id: 'pdf-to-bmp', name: 'PDF to BMP', icon: 'file-image', subtitle: 'Convert each PDF page into a BMP image.' },
-            { id: 'pdf-to-tiff', name: 'PDF to TIFF', icon: 'file-image', subtitle: 'Convert each PDF page into a TIFF image.' },
-            { id: 'pdf-to-greyscale', name: 'PDF to Greyscale', icon: 'palette', subtitle: 'Convert all colors to black and white.' },
-            // { id: 'pdf-to-markdown', name: 'PDF to Markdown', icon: 'file-pen', subtitle: 'Extract text into a Markdown file.' },
-        ]
+            {
+                id: 'choose:images-to-pdf', name: 'Images to PDF', icon: 'image-up', subtitle: 'Photos and pictures into one PDF.',
+                choices: [
+                    { id: 'image-to-pdf', name: 'JPG, PNG or WebP', subtitle: 'Most photos and pictures.' },
+                    { id: 'heic-to-pdf', name: 'iPhone photos (HEIC)', subtitle: 'Photos taken on an iPhone.' },
+                    { id: 'tiff-to-pdf', name: 'TIFF', subtitle: 'Scanner files.' },
+                    { id: 'svg-to-pdf', name: 'SVG', subtitle: 'Drawings and logos.' },
+                    { id: 'bmp-to-pdf', name: 'BMP', subtitle: 'Older Windows pictures.' },
+                    { id: 'scan-to-pdf', name: 'Scan with the camera', subtitle: 'Take photos of paper pages.' },
+                ],
+            },
+            { id: 'word-to-pdf', name: 'Word to PDF', icon: 'file-text', subtitle: 'A .docx document as a PDF.' },
+            {
+                id: 'choose:text-to-pdf', name: 'Text to PDF', icon: 'type', subtitle: 'A text file as a PDF.',
+                choices: [
+                    { id: 'txt-to-pdf', name: 'Plain text (.txt)', subtitle: 'Text as it is.' },
+                    { id: 'md-to-pdf', name: 'Markdown (.md)', subtitle: 'Text with headings and lists.' },
+                ],
+            },
+            {
+                id: 'choose:pdf-to-images', name: 'PDF to images', icon: 'image', subtitle: 'Each page as a picture.',
+                choices: [
+                    { id: 'pdf-to-jpg', name: 'JPG', subtitle: 'Small files, good for photos.' },
+                    { id: 'pdf-to-png', name: 'PNG', subtitle: 'Sharp text and lines.' },
+                    { id: 'pdf-to-webp', name: 'WebP', subtitle: 'Small files for the web.' },
+                    { id: 'pdf-to-tiff', name: 'TIFF', subtitle: 'For printing and archives.' },
+                    { id: 'pdf-to-bmp', name: 'BMP', subtitle: 'For older programs.' },
+                ],
+            },
+            { id: 'pdf-to-markdown', name: 'PDF to text', icon: 'align-left', subtitle: 'Copy out all the text.' },
+            { id: 'ocr-pdf', name: 'Make searchable', icon: 'scan-text', subtitle: 'Turn scanned pages into text you can search and copy.' },
+        ],
     },
     {
-        name: 'Organize & Manage',
+        name: 'Protect',
+        icon: 'shield',
         tools: [
-            { id: 'ocr-pdf', name: 'OCR PDF', icon: 'scan-text', subtitle: 'Make a PDF searchable and copyable.' },
-            { id: 'merge', name: 'Merge PDF', icon: 'combine', subtitle: 'Combine multiple PDFs into one file.' },
-            { id: 'alternate-merge', name: 'Alternate & Mix Pages', icon: 'shuffle', subtitle: 'Combine PDFs by alternating pages from each.' },
-            { id: 'organize', name: 'Organize PDF', icon: 'grip', subtitle: 'Reorder pages by dragging and dropping.' },
-            { id: 'duplicate-organize', name: 'Duplicate & Organize', icon: 'files', subtitle: 'Duplicate, reorder, and delete pages.' },
-            { id: 'split', name: 'Split PDF', icon: 'scissors', subtitle: 'Extract a range of pages into a new PDF.' },
-            { id: 'split-in-half', name: 'Divide Pages', icon: 'table-columns-split', subtitle: 'Divide pages horizontally or vertically.' },
-            { id: 'extract-pages', name: 'Extract Pages', icon: 'ungroup', subtitle: 'Save a selection of pages as new files.' },
-            { id: 'delete-pages', name: 'Delete Pages', icon: 'trash-2', subtitle: 'Remove specific pages from your document.' },
-            { id: 'add-blank-page', name: 'Add Blank Page', icon: 'file-plus-2', subtitle: 'Insert an empty page anywhere in your PDF.' },
-            { id: 'reverse-pages', name: 'Reverse Pages', icon: 'arrow-down-z-a', subtitle: 'Flip the order of all pages in your document.' },
-            { id: 'rotate', name: 'Rotate PDF', icon: 'rotate-cw', subtitle: 'Turn pages in 90-degree increments.' },
-            { id: 'n-up', name: 'N-Up PDF', icon: 'layout-grid', subtitle: 'Arrange multiple pages onto a single sheet.' },
-            { id: 'combine-single-page', name: 'Combine to Single Page', icon: 'unfold-vertical', subtitle: 'Stitch all pages into one continuous scroll.' },
-            { id: 'view-metadata', name: 'View Metadata', icon: 'info', subtitle: 'Inspect the hidden properties of your PDF.' },
-            { id: 'edit-metadata', name: 'Edit Metadata', icon: 'file-cog', subtitle: 'Change the author, title, and other properties.' },
-            { id: 'pdf-to-zip', name: 'PDFs to ZIP', icon: 'stretch-horizontal', subtitle: 'Package multiple PDF files into a ZIP archive.' },
-            { id: 'compare-pdfs', name: 'Compare PDFs', icon: 'git-compare', subtitle: 'Compare two PDFs side by side.' },
-            { id: 'posterize', name: 'Posterize PDF', icon: 'layout-grid', subtitle: 'Split a large page into multiple smaller pages.' },
-        ]
+            {
+                id: 'choose:password', name: 'Password & permissions', icon: 'lock', subtitle: 'Lock, unlock, or limit printing and copying.',
+                choices: [
+                    { id: 'encrypt', name: 'Add a password', subtitle: 'Nobody can open it without the password.' },
+                    { id: 'decrypt', name: 'Remove a password', subtitle: 'Save a copy that opens without one.' },
+                    { id: 'change-permissions', name: 'Limit printing, copying or editing', subtitle: 'Choose what others may do.' },
+                ],
+            },
+            { id: 'flatten', name: 'Flatten', icon: 'layers', subtitle: 'Make form fields and notes part of the page.' },
+            {
+                id: 'choose:clean-up', name: 'Clean up', icon: 'eraser', subtitle: 'Remove comments and hidden details.',
+                choices: [
+                    { id: 'remove-annotations', name: 'Remove comments and highlights', subtitle: 'Choose which kinds to remove.' },
+                    { id: 'remove-metadata', name: 'Remove hidden details', subtitle: 'Author, title, dates and the program used.' },
+                    { id: 'view-metadata', name: 'See hidden details', subtitle: 'What the file says about itself.' },
+                    { id: 'edit-metadata', name: "Change title or author", subtitle: "Edit the file's details." },
+                ],
+            },
+        ],
     },
-    {
-        name: 'Optimize & Repair',
-        tools: [
-            { id: 'compress', name: 'Compress PDF', icon: 'zap', subtitle: 'Reduce the file size of your PDF.' },
-            { id: 'fix-dimensions', name: 'Fix Page Size', icon: 'ruler-dimension-line', subtitle: 'Standardize all pages to a uniform size.' },
-            { id: 'page-dimensions', name: 'Page Dimensions', icon: 'ruler', subtitle: 'Analyze page size, orientation, and units.' },
-        ]
-    },
-    {
-        name: 'Secure PDF',
-        tools: [
-            { id: 'encrypt', name: 'Encrypt PDF', icon: 'lock', subtitle: 'Add a password to protect your PDF.' },
-            { id: 'decrypt', name: 'Decrypt PDF', icon: 'unlock', subtitle: 'Remove password protection from a PDF.' },
-            { id: 'flatten', name: 'Flatten PDF', icon: 'layers', subtitle: 'Make form fields and annotations non-editable.' },
-            { id: 'remove-metadata', name: 'Remove Metadata', icon: 'file-x', subtitle: 'Strip hidden data from your PDF.' },
-            { id: 'change-permissions', name: 'Change Permissions', icon: 'shield-check', subtitle: 'Set or change user permissions on a PDF.' },
-        ]
-    }, 
 ];
+
+/** A card or a choice, by id. */
+export function findTool(id: string): Tool | ToolChoice | undefined {
+    for (const category of categories) {
+        for (const tool of category.tools) {
+            if (tool.id === id) return tool;
+            const choice = tool.choices?.find(c => c.id === id);
+            if (choice) return choice;
+        }
+    }
+    return undefined;
+}
