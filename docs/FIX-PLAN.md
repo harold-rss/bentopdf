@@ -74,6 +74,12 @@ Still open from this phase:
 - `pdfkit` and `blob-stream` are no longer imported anywhere in `src/js`; remove them from `package.json` and
   `vite.config.ts` (`optimizeDeps.include`) once a browser check confirms nothing else needs them.
 
+## Harold's test notes (pending, do not build until he says go)
+
+- 20 Dec: remove the Blend Mode dropdown from the editor's annotation side panel; too complex, the top
+  toolbar buttons are enough. Suggested approach: hide the control and fix blend mode in code, highlights
+  on Multiply (keeps text readable), everything else Normal.
+
 ## Phase 4: Harold's open items from 25 Nov
 
 - Install and test the Android APK on his phone (his step; give him the CI artifact link).
