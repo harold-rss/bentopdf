@@ -49,3 +49,15 @@ Goal (Harold): far fewer tools, grouped under top tabs, dark teal, simple and cl
 
 - Editor style panels for Highlight, Underline and Strikethrough: colour only (no opacity or other settings).
 - Undo last redaction before saving: recommended, so a mis-click is not permanent until Save.
+
+## New name and icon (Harold, 20 Dec)
+
+- Name: **PurplePDF** (window titles, installer, app list, Android app name, page titles).
+- Icon ideas (pick one):
+  1. A purple page with a folded top-right corner and a white tick: "signed and done".
+  2. A purple page with a white fountain-pen nib: contracts and signing.
+  3. A rounded purple square with a white "P" whose bowl is a page with a folded corner.
+- Installer: keep `appId` `app.bentopdf.offline` so the new installer replaces the old BentoPDF install
+  instead of adding a second app. The install folder and the name in Installed apps change to PurplePDF.
+  Electron keeps settings under the product name, so saved signatures and settings start fresh once.
+- Android: keep the package id so the new APK updates the old app in place.
