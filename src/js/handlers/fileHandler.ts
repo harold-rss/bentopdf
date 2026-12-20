@@ -20,6 +20,18 @@ async function handleSinglePdfUpload(toolId, file) {
         hideLoader();
 
         if (state.pdfDoc.isEncrypted && toolId !== 'decrypt' && toolId !== 'change-permissions') {
+            // Many protected PDFs (statements, e-books) open without a password
+            // and only restrict printing or editing. Those can be used directly.
+            try {
+                const { decryptPdf } = await import('../utils/pdf-security.js');
+                const unlocked = await decryptPdf(pdfBytes as ArrayBuffer, '');
+                state.pdfDoc = await PDFLibDocument.load(unlocked);
+            } catch {
+                // Needs an open password: fall through to the message below.
+            }
+        }
+
+        if (state.pdfDoc.isEncrypted && toolId !== 'decrypt' && toolId !== 'change-permissions') {
             showAlert('Protected PDF', 'This PDF is password-protected. Please use the Decrypt or Change Permissions tool first.');
             switchView('grid');
             return;

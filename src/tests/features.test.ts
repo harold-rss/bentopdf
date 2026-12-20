@@ -302,3 +302,59 @@ describe('Page selection in tools', () => {
         expect(showAlert).toHaveBeenCalledWith('Invalid Pages', expect.stringContaining('"9"'));
     });
 });
+
+describe('Encrypt, Decrypt and Change Permissions', () => {
+    async function toolBytes() {
+        const out = downloads[downloads.length - 1];
+        return new Uint8Array(await new Promise<ArrayBuffer>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as ArrayBuffer);
+            reader.readAsArrayBuffer(out.blob);
+        }));
+    }
+
+    it('encrypts with a password and keeps the text, and Decrypt gets it back', async () => {
+        const { encrypt } = await import('@/js/logic/encrypt');
+        const { decrypt } = await import('@/js/logic/decrypt');
+        state.files = [new File([await makePdf('LOCKED', 2)], 'c.pdf')] as any;
+        document.body.innerHTML = `<input id="password-input" value="s3cret">`;
+        await encrypt();
+        const encrypted = await toolBytes();
+        await expect(PDFDocument.load(encrypted)).rejects.toThrow(/encrypted/i);
+
+        state.files = [new File([encrypted], 'c.pdf')] as any;
+        document.body.innerHTML = `<input id="password-input" value="wrong">`;
+        await decrypt();
+        expect(showAlert).toHaveBeenCalledWith('Incorrect Password', expect.any(String));
+
+        document.body.innerHTML = `<input id="password-input" value="s3cret">`;
+        await decrypt();
+        const out = await lastOutput();
+        expect(out.isEncrypted).toBe(false);
+        expect(out.getPageCount()).toBe(2);
+        expect(hasText(out, 1, 'LOCKED-P2')).toBe(true);
+    });
+
+    it('Change Permissions restricts with an owner password, and Decrypt opens it with no password', async () => {
+        const { changePermissions } = await import('@/js/logic/change-permissions');
+        const { decrypt } = await import('@/js/logic/decrypt');
+        state.files = [new File([await makePdf('PERM', 1)], 'p.pdf')] as any;
+        const box = (id: string, on: boolean) => `<input type="checkbox" id="${id}" ${on ? 'checked' : ''}>`;
+        document.body.innerHTML = `
+          <input id="current-password" value=""><input id="new-user-password" value="">
+          <input id="new-owner-password" value="owner1">
+          ${box('allow-printing', true)}${box('allow-copying', false)}${box('allow-modifying', false)}
+          ${box('allow-annotating', true)}${box('allow-filling-forms', true)}
+          ${box('allow-content-accessibility', true)}${box('allow-document-assembly', true)}`;
+        await changePermissions();
+        const restricted = await toolBytes();
+        await expect(PDFDocument.load(restricted)).rejects.toThrow(/encrypted/i);
+
+        state.files = [new File([restricted], 'p.pdf')] as any;
+        document.body.innerHTML = `<input id="password-input" value="">`;
+        await decrypt();
+        const out = await lastOutput();
+        expect(out.isEncrypted).toBe(false);
+        expect(hasText(out, 0, 'PERM-P1')).toBe(true);
+    });
+});
