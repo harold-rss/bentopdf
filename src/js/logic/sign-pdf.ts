@@ -2,7 +2,7 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile } from '../utils/helpers.js';
 import { state } from '../state.js';
 import html2canvas from 'html2canvas';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees } from 'pdf-lib';
 
 const signState = {
     pdf: null, canvas: null, context: null, pageRendering: false,
@@ -414,11 +414,26 @@ export async function applyAndSaveSignatures() {
             const [ax, ay] = viewport.convertToPdfPoint(sig.x, sig.y);
             const [bx, by] = viewport.convertToPdfPoint(sig.x + sig.width, sig.y + sig.height);
 
+            // Box in the page's own (unturned) coordinates.
+            const x0 = Math.min(ax, bx), y0 = Math.min(ay, by);
+            const bw = Math.abs(bx - ax), bh = Math.abs(by - ay);
+            // On a page shown turned (/Rotate), turn the signature the other
+            // way so it reads upright, anchored so it fills the same box.
+            const turn = ((page.getRotation().angle % 360) + 360) % 360;
+            const sideways = turn === 90 || turn === 270;
+            const [w, h] = sideways ? [bh, bw] : [bw, bh];
+            const anchor = {
+                0: [x0, y0],
+                90: [x0 + bw, y0],
+                180: [x0 + bw, y0 + bh],
+                270: [x0, y0 + bh],
+            }[turn] ?? [x0, y0];
             page.drawImage(pngImage, {
-                x: Math.min(ax, bx),
-                y: Math.min(ay, by),
-                width: Math.abs(bx - ax),
-                height: Math.abs(by - ay),
+                x: anchor[0],
+                y: anchor[1],
+                width: w,
+                height: h,
+                rotate: degrees(turn),
             });
         }
 
