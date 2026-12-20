@@ -358,3 +358,24 @@ describe('Encrypt, Decrypt and Change Permissions', () => {
         expect(hasText(out, 0, 'PERM-P1')).toBe(true);
     });
 });
+
+describe('Crop (keep quality)', () => {
+    it('crops the area seen on a page turned 90 degrees', async () => {
+        const { performMetadataCrop } = await import('@/js/logic/cropper');
+        const doc = await PDFDocument.create();
+        doc.addPage([100, 200]).setRotation(PDFLib.degrees(90));
+        // Top-left quarter of the turned preview.
+        await performMetadataCrop(doc, { 1: { x: 0, y: 0, width: 0.5, height: 0.5 } });
+        const box = doc.getPage(0).getCropBox();
+        expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 50, 100]);
+    });
+
+    it('measures from an existing crop box', async () => {
+        const { performMetadataCrop } = await import('@/js/logic/cropper');
+        const doc = await PDFDocument.create();
+        doc.addPage([100, 200]).setCropBox(10, 20, 80, 160);
+        await performMetadataCrop(doc, { 1: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } });
+        const box = doc.getPage(0).getCropBox();
+        expect([box.x, box.y, box.width, box.height]).toEqual([30, 60, 40, 80]);
+    });
+});

@@ -126,47 +126,32 @@ function enableControls() {
 /**
  * Performs a non-destructive crop by updating the page's crop box.
  */
-async function performMetadataCrop(pdfToModify: any, cropData: any) {
+export async function performMetadataCrop(pdfToModify: any, cropData: any) {
     for (const pageNum in cropData) {
-        // @ts-expect-error TS(2362) FIXME: The left-hand side of an arithmetic operation must... Remove this comment to see the full error message
-        const page = pdfToModify.getPages()[pageNum - 1];
-        const { width: pageWidth, height: pageHeight } = page.getSize();
-        const rotation = page.getRotation().angle;
+        const page = pdfToModify.getPages()[Number(pageNum) - 1];
+        if (!page) continue;
+        // The preview shows the page's current crop box, turned by /Rotate,
+        // so the crop fractions are measured on that.
+        const box = page.getCropBox();
+        const rotation = ((page.getRotation().angle % 360) + 360) % 360;
         const crop = cropData[pageNum];
 
-        const visualPdfWidth = pageWidth * crop.width;
-        const visualPdfHeight = pageHeight * crop.height;
-        const visualPdfX = pageWidth * crop.x;
-        const visualPdfY = pageHeight * crop.y;
-
-        let finalX, finalY, finalWidth, finalHeight;
-        switch (rotation) {
-            case 90:
-                finalX = visualPdfY;
-                finalY = pageWidth - visualPdfX - visualPdfWidth;
-                finalWidth = visualPdfHeight;
-                finalHeight = visualPdfWidth;
-                break;
-            case 180:
-                finalX = pageWidth - visualPdfX - visualPdfWidth;
-                finalY = pageHeight - visualPdfY - visualPdfHeight;
-                finalWidth = visualPdfWidth;
-                finalHeight = visualPdfHeight;
-                break;
-            case 270:
-                finalX = pageHeight - visualPdfY - visualPdfHeight;
-                finalY = visualPdfX;
-                finalWidth = visualPdfHeight;
-                finalHeight = visualPdfWidth;
-                break;
-            default:
-                finalX = visualPdfX;
-                finalY = pageHeight - visualPdfY - visualPdfHeight;
-                finalWidth = visualPdfWidth;
-                finalHeight = visualPdfHeight;
-                break;
-        }
-        page.setCropBox(finalX, finalY, finalWidth, finalHeight);
+        // A point given as fractions of the turned preview (x from the left,
+        // y from the top) as fractions of the unturned box (u from the left,
+        // v from the bottom). /Rotate turns the page clockwise for display.
+        const toBox = (fx: number, fy: number): [number, number] => {
+            switch (rotation) {
+                case 90: return [fy, fx];
+                case 180: return [1 - fx, fy];
+                case 270: return [1 - fy, 1 - fx];
+                default: return [fx, 1 - fy];
+            }
+        };
+        const [u1, v1] = toBox(crop.x, crop.y);
+        const [u2, v2] = toBox(crop.x + crop.width, crop.y + crop.height);
+        const x = box.x + Math.min(u1, u2) * box.width;
+        const y = box.y + Math.min(v1, v2) * box.height;
+        page.setCropBox(x, y, Math.abs(u2 - u1) * box.width, Math.abs(v2 - v1) * box.height);
     }
 }
 
@@ -245,10 +230,12 @@ export async function setupCropperTool() {
 
         await displayPageAsImage(cropperState.currentPageNum);
 
-        document.getElementById('prev-page').addEventListener('click', () => changePage(-1));
-        document.getElementById('next-page').addEventListener('click', () => changePage(1));
+        // Assigned, not added: loading another file in the same view must not
+        // stack a second handler (one click = two downloads, Next skips pages).
+        document.getElementById('prev-page').onclick = () => changePage(-1);
+        document.getElementById('next-page').onclick = () => changePage(1);
 
-        document.getElementById('crop-button').addEventListener('click', async () => {
+        document.getElementById('crop-button').onclick = async () => {
             // Get the last known crop from the active page before processing
             saveCurrentCrop();
 
@@ -303,7 +290,7 @@ export async function setupCropperTool() {
             } finally {
                 hideLoader();
             }
-        });
+        };
     } catch (error) {
         console.error("Error setting up cropper tool:", error);
         showAlert('Error', 'Failed to load PDF for cropping.');

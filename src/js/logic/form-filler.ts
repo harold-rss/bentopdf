@@ -35,76 +35,82 @@ async function renderPage() {
 
     pdfRendering = true;
     showLoader(`Rendering page ${currentPageNum}...`);
+    // Always clear the loader and the busy flag, or one error blocks the page for good.
+    try {
 
-    const page = await pdfJsDoc.getPage(currentPageNum);
-    const viewport = page.getViewport({ scale: 1.0 });
+        const page = await pdfJsDoc.getPage(currentPageNum);
+        const viewport = page.getViewport({ scale: 1.0 });
 
-    const canvas = document.getElementById('pdf-canvas') as HTMLCanvasElement;
-    const context = canvas.getContext('2d');
+        const canvas = document.getElementById('pdf-canvas') as HTMLCanvasElement;
+        const context = canvas.getContext('2d');
 
-    if (!context) {
-        console.error('Could not get canvas context');
+        if (!context) {
+            console.error('Could not get canvas context');
+            return;
+        }
+
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        canvas.style.transformOrigin = 'top left';
+        canvas.style.transform = `scale(${formState.scale})`;
+
+        const tempPdfDoc = await PDFLibDocument.load(await state.pdfDoc.save(), { ignoreEncryption: true });
+        const form = tempPdfDoc.getForm();
+        Object.keys(fieldValues).forEach(fieldName => {
+            try {
+                const field = form.getField(fieldName);
+                if (!field) return;
+
+                if (field instanceof PDFTextField) {
+                    field.setText(fieldValues[fieldName]);
+                } else if (field instanceof PDFCheckBox) {
+                    if (fieldValues[fieldName] === 'on') {
+                        field.check();
+                    } else {
+                        field.uncheck();
+                    }
+                } else if (field instanceof PDFRadioGroup) {
+                    field.select(fieldValues[fieldName]);
+                } else if (field instanceof PDFDropdown) {
+                    field.select(fieldValues[fieldName]);
+                } else if (field instanceof PDFOptionList) {
+                    if (Array.isArray(fieldValues[fieldName])) {
+                        // select() with one option replaces the selection, so pass them all at once.
+                        const chosen = fieldValues[fieldName] as string[];
+                        if (chosen.length) field.select(chosen); else field.clear();
+                    }
+                }
+            } catch (e) {
+                console.error(`Error applying value to field "${fieldName}":`, e);
+            }
+        });
+
+        const tempPdfBytes = await tempPdfDoc.save();
+        const tempPdfJsDoc = await pdfjsLib.getDocument({ data: tempPdfBytes }).promise;
+        const tempPage = await tempPdfJsDoc.getPage(currentPageNum);
+
+        await tempPage.render({
+            canvasContext: context,
+            viewport: viewport
+        } as any).promise;
+
+        const currentPageDisplay = document.getElementById('current-page-display');
+        const totalPagesDisplay = document.getElementById('total-pages-display');
+        const prevPageBtn = document.getElementById('prev-page') as HTMLButtonElement;
+        const nextPageBtn = document.getElementById('next-page') as HTMLButtonElement;
+
+        if (currentPageDisplay) currentPageDisplay.textContent = String(currentPageNum);
+        if (totalPagesDisplay) totalPagesDisplay.textContent = String(pdfJsDoc.numPages);
+        if (prevPageBtn) prevPageBtn.disabled = currentPageNum <= 1;
+        if (nextPageBtn) nextPageBtn.disabled = currentPageNum >= pdfJsDoc.numPages;
+    } catch (e) {
+        console.error(e);
+        showAlert('Error', 'Could not show this page of the form.');
+    } finally {
         pdfRendering = false;
         hideLoader();
-        return;
     }
-
-    canvas.height = viewport.height;
-    canvas.width = viewport.width;
-
-    canvas.style.transformOrigin = 'top left';
-    canvas.style.transform = `scale(${formState.scale})`;
-
-    const tempPdfDoc = await PDFLibDocument.load(await state.pdfDoc.save(), { ignoreEncryption: true });
-    const form = tempPdfDoc.getForm();
-    Object.keys(fieldValues).forEach(fieldName => {
-        try {
-            const field = form.getField(fieldName);
-            if (!field) return;
-
-            if (field instanceof PDFTextField) {
-                field.setText(fieldValues[fieldName]);
-            } else if (field instanceof PDFCheckBox) {
-                if (fieldValues[fieldName] === 'on') {
-                    field.check();
-                } else {
-                    field.uncheck();
-                }
-            } else if (field instanceof PDFRadioGroup) {
-                field.select(fieldValues[fieldName]);
-            } else if (field instanceof PDFDropdown) {
-                field.select(fieldValues[fieldName]);
-            } else if (field instanceof PDFOptionList) {
-                if (Array.isArray(fieldValues[fieldName])) {
-                    (fieldValues[fieldName] as any[]).forEach(option => field.select(option));
-                }
-            }
-        } catch (e) {
-            console.error(`Error applying value to field "${fieldName}":`, e);
-        }
-    });
-
-    const tempPdfBytes = await tempPdfDoc.save();
-    const tempPdfJsDoc = await pdfjsLib.getDocument({ data: tempPdfBytes }).promise;
-    const tempPage = await tempPdfJsDoc.getPage(currentPageNum);
-
-    await tempPage.render({
-        canvasContext: context,
-        viewport: viewport
-    } as any).promise;
-
-    const currentPageDisplay = document.getElementById('current-page-display');
-    const totalPagesDisplay = document.getElementById('total-pages-display');
-    const prevPageBtn = document.getElementById('prev-page') as HTMLButtonElement;
-    const nextPageBtn = document.getElementById('next-page') as HTMLButtonElement;
-
-    if (currentPageDisplay) currentPageDisplay.textContent = String(currentPageNum);
-    if (totalPagesDisplay) totalPagesDisplay.textContent = String(pdfJsDoc.numPages);
-    if (prevPageBtn) prevPageBtn.disabled = currentPageNum <= 1;
-    if (nextPageBtn) nextPageBtn.disabled = currentPageNum >= pdfJsDoc.numPages;
-
-    pdfRendering = false;
-    hideLoader();
 }
 
 async function changePage(offset: number) {
@@ -297,8 +303,8 @@ export async function setupFormFiller() {
             });
 
             processBtn.classList.remove('hidden');
-            formContainer.addEventListener('change', handleFormChange);
-            formContainer.addEventListener('input', handleFormChange);
+            formContainer.onchange = handleFormChange;
+            formContainer.oninput = handleFormChange;
         }
 
         const pdfBytes = await state.pdfDoc.save();
@@ -311,10 +317,10 @@ export async function setupFormFiller() {
         const prevPageBtn = document.getElementById('prev-page');
         const nextPageBtn = document.getElementById('next-page');
 
-        if (zoomInBtn) zoomInBtn.addEventListener('click', () => setZoom(formState.scale + 0.25));
-        if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => setZoom(Math.max(1, formState.scale - 0.25)));
-        if (prevPageBtn) prevPageBtn.addEventListener('click', () => changePage(-1));
-        if (nextPageBtn) nextPageBtn.addEventListener('click', () => changePage(1));
+        if (zoomInBtn) zoomInBtn.onclick = () => setZoom(formState.scale + 0.25);
+        if (zoomOutBtn) zoomOutBtn.onclick = () => setZoom(Math.max(1, formState.scale - 0.25));
+        if (prevPageBtn) prevPageBtn.onclick = () => changePage(-1);
+        if (nextPageBtn) nextPageBtn.onclick = () => changePage(1);
 
         hideLoader();
 
@@ -332,6 +338,7 @@ export async function processAndDownloadForm() {
     showLoader('Applying form data...');
     try {
         const form = state.pdfDoc.getForm();
+        const failed: string[] = [];
 
         Object.keys(fieldValues).forEach(fieldName => {
             try {
@@ -352,18 +359,23 @@ export async function processAndDownloadForm() {
                     field.select(value);
                 } else if (field instanceof PDFOptionList) {
                     if (Array.isArray(value)) {
-                        value.forEach(option => field.select(option));
+                        if (value.length) field.select(value); else field.clear();
                     }
                 }
             } catch (e) {
                 console.error(`Error processing field "${fieldName}" during download:`, e);
+                failed.push(fieldName);
             }
         });
 
         const newPdfBytes = await state.pdfDoc.save();
         downloadFile(new Blob([newPdfBytes], { type: 'application/pdf' }), 'filled-form.pdf');
 
-        showAlert('Success', 'Form has been filled and downloaded.');
+        if (failed.length) {
+            showAlert('Partly Filled', `The form was downloaded, but these fields could not be filled: ${failed.join(', ')}.`);
+        } else {
+            showAlert('Success', 'Form has been filled and downloaded.');
+        }
 
     } catch (e) {
         console.error(e);
