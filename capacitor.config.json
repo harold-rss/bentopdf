@@ -1,6 +1,6 @@
 {
   "appId": "app.bentopdf.offline",
-  "appName": "BentoPDF",
+  "appName": "PurplePDF",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,

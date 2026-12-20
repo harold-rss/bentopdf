@@ -2,7 +2,7 @@
 // desktop app none of this runs.
 //
 // - Files the tools "download" go to Android's own Save dialog instead.
-// - A PDF opened with "Open with BentoPDF" or shared to the app opens in
+// - A PDF opened with "Open with PurplePDF" or shared to the app opens in
 //   the editor.
 // - The Back button returns to the tool list; a small bar above the editor
 //   has Back and Save.
@@ -168,8 +168,8 @@ export async function initMobile() {
     if (version && version < MIN_WEBVIEW) {
         showAlert(
             'Update needed',
-            `This phone's "Android System WebView" is version ${version}. BentoPDF needs version ${MIN_WEBVIEW} or newer to open PDFs. ` +
-                'Update "Android System WebView" (and "Google Chrome", if installed) in the Play Store, then reopen BentoPDF.'
+            `This phone's "Android System WebView" is version ${version}. PurplePDF needs version ${MIN_WEBVIEW} or newer to open PDFs. ` +
+                'Update "Android System WebView" (and "Google Chrome", if installed) in the Play Store, then reopen PurplePDF.'
         );
     }
 

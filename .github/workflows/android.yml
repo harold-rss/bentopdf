@@ -66,7 +66,7 @@ jobs:
             echo "::error::The APK requests a network permission"; exit 1
           fi
           mkdir -p out
-          cp "$APK" out/BentoPDF-0.1.0.apk
+          cp "$APK" out/PurplePDF-0.1.0.apk
           ls -la out
 
       - name: Enable hardware acceleration for the emulator
@@ -89,7 +89,7 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node android/test/e2e.cjs out/BentoPDF-0.1.0.apk
+          script: node android/test/e2e.cjs out/PurplePDF-0.1.0.apk
 
       - name: Upload screenshots
         if: always()
@@ -103,7 +103,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: BentoPDF-Android-APK
-          path: out/BentoPDF-0.1.0.apk
+          name: PurplePDF-Android-APK
+          path: out/PurplePDF-0.1.0.apk
           if-no-files-found: error
           retention-days: 30

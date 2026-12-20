@@ -1,4 +1,4 @@
-// Desktop shell for BentoPDF.
+// Desktop shell for PurplePDF.
 //
 // Runs the built web app (../dist) as a standalone program:
 //   - the app is served from disk through a private app:// scheme, so there is
@@ -109,7 +109,7 @@ function updateTitle(win) {
     const entry = windows.get(win.id);
     if (!entry) return;
     const name = entry.docPath ? path.basename(entry.docPath) : null;
-    win.setTitle(name ? `${entry.dirty ? '• ' : ''}${name} - BentoPDF` : 'BentoPDF');
+    win.setTitle(name ? `${entry.dirty ? '• ' : ''}${name} - PurplePDF` : 'PurplePDF');
 }
 
 async function createWindow(filePath) {
@@ -119,7 +119,7 @@ async function createWindow(filePath) {
         minWidth: 720,
         minHeight: 520,
         backgroundColor: '#111827',
-        title: 'BentoPDF',
+        title: 'PurplePDF',
         icon: path.join(__dirname, 'icon.png'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
@@ -446,7 +446,7 @@ if (!app.requestSingleInstanceLock()) {
     app.whenReady().then(async () => {
         if (process.env.BENTOPDF_NETLOG) await netLog.startLogging(process.env.BENTOPDF_NETLOG, { captureMode: 'default' });
         if (!fs.existsSync(path.join(webRoot, 'index.html'))) {
-            dialog.showErrorBox('BentoPDF', `The app files are missing:\n${webRoot}\n\nRun "npm run build" first.`);
+            dialog.showErrorBox('PurplePDF', `The app files are missing:\n${webRoot}\n\nRun "npm run build" first.`);
             app.quit();
             return;
         }

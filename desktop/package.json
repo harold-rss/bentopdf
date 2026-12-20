@@ -2,14 +2,14 @@
   "name": "bentopdf-desktop",
   "private": true,
   "version": "0.1.0",
-  "description": "Offline desktop PDF editor (BentoPDF)",
+  "description": "Offline desktop PDF editor (PurplePDF)",
   "main": "main.cjs",
   "devDependencies": {
     "electron": "^45.3.1",
     "electron-builder": "^26.18.0"
   },
-  "productName": "BentoPDF",
-  "author": "BentoPDF",
+  "productName": "PurplePDF",
+  "author": "PurplePDF",
   "license": "Apache-2.0",
   "scripts": {
     "start": "electron .",
@@ -19,7 +19,7 @@
   },
   "build": {
     "appId": "app.bentopdf.offline",
-    "productName": "BentoPDF",
+    "productName": "PurplePDF",
     "directories": {
       "output": "release"
     },
@@ -60,7 +60,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "BentoPDF-Setup-${version}.${ext}"
+      "artifactName": "PurplePDF-Setup-${version}.${ext}"
     },
     "linux": {
       "target": [

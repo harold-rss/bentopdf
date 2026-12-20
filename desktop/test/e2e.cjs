@@ -132,7 +132,7 @@ async function drawRectangle(page, area) {
     try {
         console.log('Opening');
         await check('a PDF passed to the program opens in the editor', async () => {
-            await until(async () => (await titleOf()) === 'contract.pdf - BentoPDF', 'window title');
+            await until(async () => (await titleOf()) === 'contract.pdf - PurplePDF', 'window title');
             await pageArea().waitFor({ state: 'visible', timeout: 60000 });
             const classes = await win.evaluate(() => document.documentElement.className);
             if (!/is-desktop/.test(classes) || !/editor-open/.test(classes)) throw new Error(`classes: ${classes}`);
@@ -170,7 +170,7 @@ async function drawRectangle(page, area) {
         await check('Save writes the change back to the same file', async () => {
             await sendMenu('save');
             await until(async () => !fs.readFileSync(contract).equals(original), 'the file on disk to change');
-            await until(async () => (await titleOf()) === 'contract.pdf - BentoPDF', 'title without the marker');
+            await until(async () => (await titleOf()) === 'contract.pdf - PurplePDF', 'title without the marker');
             if ((await annotationCount(contract)) < 1) throw new Error('saved file has no annotation');
             const leftovers = fs.readdirSync(work).filter((f) => f.endsWith('.tmp'));
             if (leftovers.length) throw new Error(`temporary file left behind: ${leftovers}`);
@@ -192,20 +192,20 @@ async function drawRectangle(page, area) {
             await shot(win, '3-image');
             await sendMenu('save');
             await until(async () => (await annotationCount(contract)) > before, 'the saved file to contain the image');
-            await until(async () => (await titleOf()) === 'contract.pdf - BentoPDF', 'title without the marker');
+            await until(async () => (await titleOf()) === 'contract.pdf - PurplePDF', 'title without the marker');
         });
 
         console.log('Windows');
         await check('opening another PDF uses a new window and keeps the first', async () => {
             await app.evaluate(({ app: a }, file) => a.emit('second-instance', {}, [process.execPath, '.', file], process.cwd()), second);
             await until(async () => (await app.windows()).length === 2, 'second window');
-            await until(async () => (await titleOf(1)) === 'second.pdf - BentoPDF', 'second window title');
-            if ((await titleOf(0)) !== 'contract.pdf - BentoPDF') throw new Error('first window lost its document');
+            await until(async () => (await titleOf(1)) === 'second.pdf - PurplePDF', 'second window title');
+            if ((await titleOf(0)) !== 'contract.pdf - PurplePDF') throw new Error('first window lost its document');
         });
         await check('All Tools returns to the tool grid without the website chrome', async () => {
             await sendMenu('home');
             await win.locator('#grid-view').waitFor({ state: 'visible', timeout: 10000 });
-            await until(async () => (await titleOf(0)) === 'BentoPDF', 'title reset');
+            await until(async () => (await titleOf(0)) === 'PurplePDF', 'title reset');
             const visible = await win.evaluate(() =>
                 ['#hero-section', 'body > nav', 'body > footer', '#support-section'].filter((sel) => {
                     const el = document.querySelector(sel);
