@@ -97,7 +97,7 @@ export async function addWatermark() {
                 if (!text.trim()) throw new Error('Please enter text for the watermark.');
 
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
-                const fontSize = parseInt(document.getElementById('font-size').value) || 72;
+                const chosenSize = parseInt(document.getElementById('font-size').value) || 72;
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const angle = parseInt(document.getElementById('angle-text').value) || 0;
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
@@ -105,8 +105,17 @@ export async function addWatermark() {
                 // @ts-expect-error TS(2339) FIXME: Property 'value' does not exist on type 'HTMLEleme... Remove this comment to see the full error message
                 const colorHex = document.getElementById('text-color').value;
                 const textColor = hexToRgb(colorHex);
+                // A long watermark shrinks to fit the page instead of running
+                // off its edges.
+                const rad = (angle * Math.PI) / 180;
+                const cos = Math.abs(Math.cos(rad));
+                const sin = Math.abs(Math.sin(rad));
+                const w1 = watermarkAsset.widthOfTextAtSize(text, 1);
+                const h1 = watermarkAsset.heightAtSize(1, { descender: false });
+                const fit = Math.min((width * 0.9) / (w1 * cos + h1 * sin), (height * 0.9) / (w1 * sin + h1 * cos));
+                const fontSize = Math.max(1, Math.min(chosenSize, fit));
                 const textWidth = watermarkAsset.widthOfTextAtSize(text, fontSize);
-                
+
                 const textHeight = watermarkAsset.heightAtSize(fontSize, { descender: false });
                 const [tx, ty] = centredAnchor(width, height, textWidth, textHeight, angle);
                 page.drawText(text, {

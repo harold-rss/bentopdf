@@ -203,17 +203,29 @@ type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont; boldItalic: PDF
 export type PageOptions = { size?: [number, number]; margin?: number };
 
 /** Characters the built-in PDF fonts cannot draw become close look-alikes or "?". */
+const SWAPS: Record<string, string> = { '\u2010': '-', '\u2011': '-', '\u2212': '-', '\u00a0': ' ', '\u2009': ' ', '\u202f': ' ', '\u2610': '[ ]', '\u2611': '[x]', '\u2192': '->', '\u2190': '<-' };
+const canDraw = new WeakMap<PDFFont, Map<string, boolean>>();
 function drawable(text: string, font: PDFFont): string {
-    const swaps: Record<string, string> = { '\u2010': '-', '\u2011': '-', '\u2212': '-', '\u00a0': ' ', '\u2009': ' ', '\u202f': ' ', '\u2610': '[ ]', '\u2611': '[x]', '\u2192': '->', '\u2190': '<-' };
+    let known = canDraw.get(font);
+    if (!known) canDraw.set(font, (known = new Map()));
     let out = '';
     for (const ch of text) {
-        const c = swaps[ch] ?? ch;
-        try {
-            font.encodeText(c);
+        const c = SWAPS[ch] ?? ch;
+        if (c.charCodeAt(0) < 127 && c.length === 1) {
             out += c;
-        } catch {
-            out += '?';
+            continue;
         }
+        let ok = known.get(c);
+        if (ok === undefined) {
+            try {
+                font.encodeText(c);
+                ok = true;
+            } catch {
+                ok = false;
+            }
+            known.set(c, ok);
+        }
+        out += ok ? c : '?';
     }
     return out;
 }
@@ -284,8 +296,15 @@ export async function blocksToPdf(blocks: Block[], options: PageOptions = {}): P
                 // A single word wider than the line is cut into pieces.
                 let text = isSpace ? ' ' : part;
                 while (!isSpace && width > right - x) {
-                    let cut = text.length - 1;
-                    while (cut > 1 && font.widthOfTextAtSize(text.slice(0, cut), size) > right - x) cut--;
+                    // The longest start of the word that fits the line.
+                    let lo = 1;
+                    let hi = text.length - 1;
+                    while (lo < hi) {
+                        const mid = Math.ceil((lo + hi) / 2);
+                        if (font.widthOfTextAtSize(text.slice(0, mid), size) <= right - x) lo = mid;
+                        else hi = mid - 1;
+                    }
+                    const cut = lo;
                     line.push({ text: text.slice(0, cut), font, width: font.widthOfTextAtSize(text.slice(0, cut), size) });
                     emit();
                     text = text.slice(cut);

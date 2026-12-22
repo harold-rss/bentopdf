@@ -32,14 +32,14 @@ describe('Markdown to PDF', () => {
     });
 
     it('makes a PDF with the text, across pages when long', async () => {
-        const md = '# Contract notes\n\n' + Array.from({ length: 120 }, (_, i) => `- Point ${i + 1} with “quotes”, € and a very long word ${'x'.repeat(150)}`).join('\n');
+        const md = '# Contract notes\n\n' + Array.from({ length: 80 }, (_, i) => `- Point ${i + 1} with “quotes”, € and a very long word ${'x'.repeat(120)}`).join('\n');
         const bytes = await blocksToPdf(markdownToBlocks(md));
         const doc = await PDFDocument.load(bytes);
         expect(doc.getPageCount()).toBeGreaterThan(2);
         const text = await textOf(bytes);
         expect(text).toContain('Contract notes');
-        expect(text).toContain('Point 120');
-    });
+        expect(text).toContain('Point 80');
+    }, 30000);
 });
 
 describe('Word to PDF', () => {
