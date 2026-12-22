@@ -113,6 +113,18 @@ async function simplifyEditor(container: any, target: HTMLElement) {
             return id && ui?.forDocument ? ui.forDocument(id) : null;
         };
 
+        // Links (a contents page, web addresses) follow on one click. The
+        // editor's own "locked" setting is replaced by its default when a
+        // document opens, so set it on every document as it appears.
+        const lockLinks = (documentId: string | null | undefined, lockedNow?: any) => {
+            if (!documentId || !annotation?.setLocked) return;
+            const mode = lockedNow ?? annotation.getLocked?.(documentId);
+            if (mode?.type === 'include' && mode.categories?.includes('link') && mode.categories?.includes('form')) return;
+            annotation.setLocked({ type: 'include', categories: ['form', 'link'] }, documentId);
+        };
+        annotation?.onStateChange?.((event: any) => lockLinks(event?.documentId, event?.state?.locked));
+        lockLinks(activeDoc());
+
         const anythingActive = () =>
             !!annotation?.getActiveTool?.() ||
             !!capability(registry, 'redaction')?.isRedactActive?.() ||
