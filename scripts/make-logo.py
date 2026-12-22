@@ -29,20 +29,23 @@ rot_text(full,'PDF',108,(512,676),5,P+(255,))
 sq=Image.new('RGBA',(W,W),(0,0,0,0)); sq.paste(full,(0,0),rounded_mask(W,0.215))
 full=sq; full.save('logo-full-1024.png')
 
-# Small mark (favicon, logo beside the name): the splash with a bold P.
-sp=ic.copy(); whiteout(sp)
-rot_text(sp,'P',250,(512,640),5,P+(255,))
-crop=sp.crop((232,410,792,970))
-white=Image.new('L',crop.size,0); cp=crop.load(); wp=white.load()
-for y in range(crop.height):
-    for x in range(crop.width):
-        r,g,b,a=cp[x,y]
+# Small logo (favicon, logo beside the name): the stamp only, as Harold
+# asked: "always the stamp only if too small for whole".
+top=ic.crop((0,0,W,410))
+white=Image.new('L',top.size,0); tp=top.load(); wp=white.load()
+for y in range(top.height):
+    for x in range(top.width):
+        r,g,b,a=tp[x,y]
+        if not (150<x<870 and 60<y): continue
         d=((r-P[0])**2+(g-P[1])**2+(b-P[2])**2)**.5
-        wp[x,y]=max(0,min(255,int(255*d/170)))
-bbox=white.getbbox(); art=crop.crop(bbox); amask=white.crop(bbox)
+        v=max(0,min(255,int(255*d/170)))
+        wp[x,y]=v if v>40 else 0
+bbox=white.getbbox(); print('stamp bbox',bbox); amask=white.crop(bbox)
+art=Image.new('RGBA',amask.size,(255,255,255,255))
 mark=Image.new('RGBA',(W,W),P+(255,))
-s=int(W*0.80); scale=s/max(art.size)
-art=art.resize((int(art.width*scale),int(art.height*scale)),Image.LANCZOS); amask=amask.resize(art.size,Image.LANCZOS)
+scale=(W*0.80)/max(art.size)
+size=(int(art.width*scale),int(art.height*scale))
+art=art.resize(size,Image.LANCZOS); amask=amask.resize(size,Image.LANCZOS)
 mark.paste(art,((W-art.width)//2,(W-art.height)//2),amask)
 m2=Image.new('RGBA',(W,W),(0,0,0,0)); m2.paste(mark,(0,0),rounded_mask(W,0.22)); mark=m2
 mark.save('logo-mark-1024.png')

@@ -18,3 +18,7 @@ misread, change the behaviour or the words until it can't.
 - Before each push run `npx tsc --noEmit && npx vitest run && npx vite build`.
 - `src/tests/features.test.ts` runs the tools on generated PDFs; add a test there for each tool fix.
 - The app must work fully offline (see README); `npm run test:run` includes guards against CDN references.
+
+## Logo (Harold, Dec 22)
+- The logo is the stamp over the ink splash that reads "Purple PDF". Where it is too small for the whole logo, always use the stamp only. Never a lone "P".
+- `scripts/make-logo.py` builds every icon from Harold's drawing.
