@@ -215,7 +215,7 @@ async function check(area, name, fn) {
         results.push({ area, name, ok: true, note: note || '', seconds: Math.round((Date.now() - started) / 1000) });
         console.log(`  ok    ${name}${note ? ` (${note})` : ''}`);
     } catch (err) {
-        const message = String(err?.message ?? err).split('\n')[0].slice(0, 300);
+        const message = String(err?.message ?? err).split('\n')[0].slice(0, 900);
         results.push({ area, name, ok: false, note: message, seconds: Math.round((Date.now() - started) / 1000) });
         console.log(`  FAIL  ${name}: ${message}`);
     }
@@ -258,6 +258,27 @@ try {
         const [download] = await Promise.all([page.waitForEvent('download', { timeout }), page.click(button)]);
         return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
     };
+
+    // What sits under a point, looking inside the editor's shadow DOM.
+    const describePoint = (page, x, y) =>
+        page.evaluate(([px, py]) => {
+            let el = document.elementFromPoint(px, py);
+            const path = [];
+            while (el) {
+                path.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').slice(0, 2).join('.') : ''}`);
+                const inner = el.shadowRoot?.elementFromPoint(px, py);
+                if (!inner || inner === el) break;
+                el = inner;
+            }
+            return path.slice(-4).join(' > ');
+        }, [x, y]);
+    const recordEvents = (page) =>
+        page.evaluate(() => {
+            window.__events = [];
+            for (const type of ['pointerdown', 'mousedown', 'contextmenu', 'click', 'pointerup']) {
+                window.addEventListener(type, (e) => window.__events.push(`${type}:${e.button}${e.defaultPrevented ? ':prevented' : ''}`), true);
+            }
+        });
     const closeAlert = async (page) => {
         const ok = page.locator('#alert-modal:not(.hidden) #alert-ok');
         if (await ok.count()) await ok.click().catch(() => {});
@@ -334,9 +355,15 @@ try {
         await editor.waitForTimeout(300);
         if (!(await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`))) throw new Error('the Rectangle tool did not turn on');
         const box = await pageArea.boundingBox();
-        await editor.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.9, { button: 'right' });
+        const x = box.x + box.width * 0.8;
+        const y = box.y + Math.min(box.height * 0.9, 500);
+        const under = await describePoint(editor, x, y);
+        await recordEvents(editor);
+        await editor.mouse.click(x, y, { button: 'right' });
         await editor.waitForTimeout(300);
-        if (await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`)) throw new Error('still in the Rectangle tool after right-click');
+        const events = await editor.evaluate(() => window.__events.join(' '));
+        if (await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`))
+            throw new Error(`still in the Rectangle tool after right-click (under: ${under}; events: ${events})`);
     });
     await check('Editor', 'Contents link jumps to its page in one click', async () => {
         // Start with no tool on, as a reader would.
@@ -345,14 +372,28 @@ try {
         await editor.waitForTimeout(300);
         const box = await pageArea.boundingBox();
         // The link sits at x 66-330, y 590-630 (from the bottom) on a 612 x 792 page.
-        await editor.mouse.click(box.x + box.width * (200 / 612), box.y + box.height * ((792 - 610) / 792));
+        const x = box.x + box.width * (200 / 612);
+        const y = box.y + box.height * ((792 - 610) / 792);
+        const under = await describePoint(editor, x, y);
+        const pageRect = await editor.evaluate(
+            `JSON.stringify(${cap('scroll')}.getRectPositionForPage?.(0, { origin: { x: 0, y: 0 }, size: { width: 612, height: 792 } }) ?? null)`
+        );
+        await editor.evaluate(`(() => { window.__nav = []; ${cap('annotation')}.onNavigate((e) => window.__nav.push(JSON.stringify(e.result))); })()`);
+        await recordEvents(editor);
+        await editor.mouse.click(x, y);
         let current = 0;
         for (let i = 0; i < 25 && current !== 3; i++) {
             await editor.waitForTimeout(200);
             current = await editor.evaluate(`${cap('scroll')}.getCurrentPage()`);
         }
         await shot(editor, '11-editor-after-link');
-        if (current !== 3) throw new Error(`after the click the view is on page ${current}, not page 3`);
+        if (current !== 3) {
+            const nav = await editor.evaluate(() => window.__nav.join(' '));
+            const events = await editor.evaluate(() => window.__events.join(' '));
+            throw new Error(
+                `view on page ${current}, not 3 (box ${Math.round(box.width)}x${Math.round(box.height)}; page rect ${pageRect}; under: ${under}; nav: ${nav || 'none'}; events: ${events})`
+            );
+        }
         await editor.evaluate(`${cap('scroll')}.scrollToPage({ pageNumber: 1, behavior: 'instant' })`);
         await editor.waitForTimeout(800);
     });
