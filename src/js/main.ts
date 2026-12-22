@@ -15,18 +15,21 @@ let activeTab = 0;
 function toolCard(tool: Tool) {
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'tool-card bg-gray-800 rounded-xl p-4 cursor-pointer flex flex-col items-center justify-center text-center';
+    card.className = 'tool-card';
     card.dataset.toolId = tool.id;
+    const badge = document.createElement('span');
+    badge.className = 'tool-icon';
     const icon = document.createElement('i');
-    icon.className = 'w-10 h-10 mb-3 text-indigo-400';
+    icon.className = 'w-7 h-7';
     icon.setAttribute('data-lucide', tool.icon);
+    badge.appendChild(icon);
     const name = document.createElement('h3');
-    name.className = 'font-semibold text-white';
+    name.className = 'tool-name';
     name.textContent = tool.name;
     const subtitle = document.createElement('p');
-    subtitle.className = 'text-xs text-gray-400 mt-1 px-2';
+    subtitle.className = 'tool-sub';
     subtitle.textContent = tool.subtitle;
-    card.append(icon, name, subtitle);
+    card.append(badge, name, subtitle);
     return card;
 }
 
@@ -37,7 +40,7 @@ function renderHome() {
         tabs = document.createElement('div');
         tabs.id = 'tool-tabs';
         tabs.setAttribute('role', 'tablist');
-        tabs.className = 'flex flex-wrap justify-center gap-2 mb-8';
+        tabs.className = 'tab-bar';
         grid.parentElement.insertBefore(tabs, grid);
     }
     const search = (document.getElementById('search-bar') as HTMLInputElement | null)?.value.trim().toLowerCase() ?? '';
@@ -49,7 +52,7 @@ function renderHome() {
         tab.setAttribute('role', 'tab');
         const selected = !search && index === activeTab;
         tab.setAttribute('aria-selected', String(selected));
-        tab.className = `flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition-colors ${selected ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`;
+        tab.className = `tab${selected ? ' tab-active' : ''}`;
         const icon = document.createElement('i');
         icon.className = 'w-4 h-4';
         icon.setAttribute('data-lucide', category.icon);
@@ -72,7 +75,7 @@ function renderHome() {
     shown.forEach(tool => grid.appendChild(toolCard(tool)));
     if (shown.length === 0) {
         const none = document.createElement('p');
-        none.className = 'col-span-full text-center text-gray-400';
+        none.className = 'col-span-full text-center text-gray-400 py-8';
         none.textContent = 'No tool matches that search.';
         grid.appendChild(none);
     }
@@ -93,18 +96,25 @@ function openChoices(tool: Tool) {
     for (const choice of tool.choices ?? []) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'w-full text-left p-4 rounded-lg bg-gray-700 border border-gray-600 hover:border-indigo-500 transition-colors';
+        button.className = 'choice-row';
         const name = document.createElement('span');
-        name.className = 'block font-semibold text-white';
+        name.className = 'block font-semibold text-white text-lg';
         name.textContent = choice.name;
         const sub = document.createElement('span');
         sub.className = 'block text-sm text-gray-400 mt-1';
         sub.textContent = choice.subtitle;
-        button.append(name, sub);
+        const text = document.createElement('span');
+        text.className = 'flex-1';
+        text.append(name, sub);
+        const arrow = document.createElement('i');
+        arrow.className = 'w-5 h-5 text-indigo-300';
+        arrow.setAttribute('data-lucide', 'chevron-right');
+        button.append(text, arrow);
         button.onclick = () => setupToolInterface(choice.id);
         list.appendChild(button);
     }
     dom.toolContent.append(heading, lead, list);
+    createIcons({ icons });
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     switchView('tool');
 }
@@ -118,6 +128,9 @@ const init = () => {
     renderHome();
 
     document.getElementById('search-bar')?.addEventListener('input', renderHome);
+    // The big button on the home screen: straight into the PDF editor.
+    document.getElementById('open-pdf-btn')?.addEventListener('click', () => setupToolInterface('edit'));
+    document.getElementById('app-open-pdf-btn')?.addEventListener('click', () => setupToolInterface('edit'));
 
     dom.toolGrid.addEventListener('click', (e) => {
         const card = (e.target as HTMLElement).closest('.tool-card') as HTMLElement | null;

@@ -120,3 +120,9 @@ Original notes:
 
 Phase 1 (must), Phase 2 (sign + zoom), Phase 3 items 2, 3, 6, 7, 8, 9, 11 (all small), then 4 and 5,
 then 1 (large) if time remains. Run `npx tsc --noEmit && npx vitest run && npx vite build` before each push.
+
+## 22 Dec: new look
+- Home: one big "Open a PDF" button, a search box that asks "What do you want to do?", tabs as one pill bar, and tool cards with a purple icon badge, name and one line.
+- Apps (Windows and Android): a slim home bar with the logo and Open a PDF, since the website header is hidden there.
+- Tool screens: one panel, an "All tools" back button, a big drop area that says "Stays on this device", round purple main buttons, larger inputs with purple focus rings.
+- Check: every tool screen opens (src/tests/screens.test.ts); file tools run on generated PDFs (src/tests/tools-run.test.ts, features.test.ts).

@@ -228,6 +228,20 @@ export const renderFileDisplay = (container: any, files: any) => {
     }
 };
 
+// Plain words for what a file picker takes.
+const acceptLabel = (accept: string) => {
+    const a = accept.toLowerCase();
+    if (a === 'application/pdf' || a === '.pdf') return 'PDF';
+    if (a.includes('pdf') && a.includes('image')) return 'PDF or images';
+    if (a.startsWith('image/*')) return 'any image';
+    if (a.includes('image/')) return a.split(',').map(t => t.trim().replace('image/', '').replace('svg+xml', 'svg').toUpperCase()).join(', ');
+    if (a.includes('.heic')) return 'iPhone photos (HEIC)';
+    if (a.includes('.docx')) return 'Word (.docx)';
+    if (a.includes('.md')) return 'Markdown (.md)';
+    if (a.includes('.txt') || a.includes('text/plain')) return 'text (.txt)';
+    return accept;
+};
+
 const createFileInputHTML = (options = {}) => {
     // @ts-expect-error TS(2339) FIXME: Property 'multiple' does not exist on type '{}'.
     const multiple = options.multiple ? 'multiple' : '';
@@ -237,16 +251,16 @@ const createFileInputHTML = (options = {}) => {
     const showControls = options.showControls || false; // NEW: Add this parameter
 
     return `
-        <div id="drop-zone" class="relative flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-600 rounded-xl cursor-pointer bg-gray-900 hover:bg-gray-700 transition-colors duration-300">
-            <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                <i data-lucide="upload-cloud" class="w-10 h-10 mb-3 text-gray-400"></i>
-                <p class="mb-2 text-sm text-gray-400"><span class="font-semibold">Click to select a file</span> or drag and drop</p>
-                <p class="text-xs text-gray-500">${multiple ? 'PDFs or Images' : 'A single PDF file'}</p>
-                <p class="text-xs text-gray-500">Your files never leave your device.</p>
+        <div id="drop-zone" class="drop-zone relative flex flex-col items-center justify-center w-full cursor-pointer">
+            <div class="flex flex-col items-center justify-center text-center px-4 py-8 pointer-events-none">
+                <span class="drop-icon"><i data-lucide="file-up" class="w-8 h-8"></i></span>
+                <p class="mt-4 text-lg font-semibold text-white">${multiple ? 'Choose files' : 'Choose a file'}</p>
+                <p class="mt-1 text-sm text-gray-300">or drop ${multiple ? 'them' : 'it'} here &middot; ${acceptLabel(acceptedFiles)}</p>
+                <p class="mt-3 text-xs text-gray-400 flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Stays on this device</p>
             </div>
             <input id="file-input" type="file" class="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer" ${multiple} accept="${acceptedFiles}">
         </div>
-        
+
         ${showControls ? `
             <!-- NEW: Add control buttons for multi-file uploads -->
             <div id="file-controls" class="hidden mt-4 flex gap-3">
