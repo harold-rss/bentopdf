@@ -39,6 +39,8 @@ describe('Every tool screen', () => {
                 failed.push(`${id}: ${e?.message ?? e}`);
             }
         }
+        // Some screens finish setting up their buttons a moment later.
+        await new Promise((resolve) => setTimeout(resolve, 300));
         window.removeEventListener('error', onError);
         expect(failed).toEqual([]);
         expect(errors).toEqual([]);
