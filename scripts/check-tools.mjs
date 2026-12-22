@@ -212,11 +212,11 @@ async function check(area, name, fn) {
     const started = Date.now();
     try {
         const note = await fn();
-        results.push({ area, name, ok: true, note: note || '' });
+        results.push({ area, name, ok: true, note: note || '', seconds: Math.round((Date.now() - started) / 1000) });
         console.log(`  ok    ${name}${note ? ` (${note})` : ''}`);
     } catch (err) {
         const message = String(err?.message ?? err).split('\n')[0].slice(0, 300);
-        results.push({ area, name, ok: false, note: message });
+        results.push({ area, name, ok: false, note: message, seconds: Math.round((Date.now() - started) / 1000) });
         console.log(`  FAIL  ${name}: ${message}`);
     }
     return Date.now() - started;
@@ -569,9 +569,9 @@ const failed = results.filter((r) => !r.ok);
 const lines = [
     `# Tool checks: ${results.length - failed.length} of ${results.length} passed`,
     '',
-    '| | Check | Note |',
-    '|---|---|---|',
-    ...results.map((r) => `| ${r.ok ? '✅' : '❌'} | ${r.area}: ${r.name} | ${r.note.replace(/\|/g, '/')} |`),
+    '| | Check | Note | Seconds |',
+    '|---|---|---|---|',
+    ...results.map((r) => `| ${r.ok ? '✅' : '❌'} | ${r.area}: ${r.name} | ${r.note.replace(/\|/g, '/')} | ${r.seconds} |`),
     '',
 ];
 writeFileSync(join(outDir, 'report.md'), lines.join('\n'));
