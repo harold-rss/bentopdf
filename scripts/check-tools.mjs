@@ -154,12 +154,65 @@ function makeTiff() {
     return file;
 }
 
+function makeBmp() {
+    const w = 120;
+    const h = 80;
+    const row = Math.ceil((w * 3) / 4) * 4;
+    const buf = Buffer.alloc(54 + row * h);
+    buf.write('BM', 0, 'latin1');
+    buf.writeUInt32LE(buf.length, 2);
+    buf.writeUInt32LE(54, 10);
+    buf.writeUInt32LE(40, 14);
+    buf.writeInt32LE(w, 18);
+    buf.writeInt32LE(h, 22);
+    buf.writeUInt16LE(1, 26);
+    buf.writeUInt16LE(24, 28);
+    buf.writeUInt32LE(row * h, 34);
+    for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+            const o = 54 + y * row + x * 3;
+            buf[o] = 200; // blue
+            buf[o + 1] = x * 2; // green
+            buf[o + 2] = 40; // red
+        }
+    const file = join(work, 'picture.bmp');
+    writeFileSync(file, buf);
+    return file;
+}
+
+function makeSvg() {
+    const file = join(work, 'logo.svg');
+    writeFileSync(
+        file,
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120"><rect width="200" height="120" fill="#8E44AD"/><circle cx="60" cy="60" r="40" fill="#fff"/></svg>'
+    );
+    return file;
+}
+
+async function makeDocx() {
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const para = (text, style = '') =>
+        `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+    const zip = new JSZip();
+    zip.file(
+        '[Content_Types].xml',
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+    );
+    zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document ${W}><w:body>${para('WORD-HEADING-CHECK', 'Heading1')}${para('The tenant pays rent on the first day.')}</w:body></w:document>`);
+    const file = join(work, 'letter.docx');
+    writeFileSync(file, await zip.generateAsync({ type: 'nodebuffer' }));
+    return file;
+}
+
 // ----------------------------------------------------------- output checks
 
 async function pdfInfo(bytes) {
     const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
     return {
         pages: doc.getPageCount(),
+        title: doc.getTitle() ?? '',
+        rotations: doc.getPages().map((p) => p.getRotation().angle),
+        annots: doc.getPages().map((p) => p.node.Annots()?.size() ?? 0),
         boxes: doc.getPages().map((p) => {
             const c = p.getCropBox();
             return [Math.round(c.width), Math.round(c.height)];
@@ -604,6 +657,148 @@ try {
         await page.click('#save-type-btn');
         await page.waitForSelector('#saved-signatures-container img', { timeout: 15000 });
         await shot(page, '26-tool-sign');
+        await page.close();
+    });
+
+    // ---- Every other tool, clicked in the browser
+    console.log('More tools');
+    const bmp = makeBmp();
+    const svg = makeSvg();
+    const docx = await makeDocx();
+    const save = (name, bytes) => {
+        const file = join(work, name);
+        writeFileSync(file, bytes);
+        return file;
+    };
+    const pdfTool = (name, id, files, { prepare, expect } = {}) =>
+        check('Tools', name, async () => {
+            const page = await openTool(id, files);
+            await page.waitForTimeout(800);
+            await closeAlert(page);
+            if (prepare) await prepare(page);
+            const out = await runAndDownload(page);
+            await page.close();
+            if (expect) return expect(out);
+        });
+    const pagesShouldBe = (n) => async (out) => {
+        const info = await pdfInfo(out.bytes);
+        if (info.pages !== n) throw new Error(`${info.pages} pages instead of ${n}`);
+    };
+    const textShouldHave = (...words) => async (out) => {
+        const text = await pdfText(out.bytes);
+        for (const w of words) if (!text.includes(w)) throw new Error(`"${w}" is not in the result`);
+    };
+
+    await pdfTool('Merge', 'merge', [textPdf, changedPdf], { expect: pagesShouldBe(4) });
+    await pdfTool('Mix pages', 'alternate-merge', [textPdf, changedPdf], { expect: pagesShouldBe(4) });
+    await pdfTool('Split (every page its own file)', 'split', textPdf, {
+        prepare: (p) => p.selectOption('#split-mode', 'all'),
+        expect: async (out) => {
+            const zip = await JSZip.loadAsync(out.bytes);
+            const n = Object.values(zip.files).filter((f) => !f.dir && f.name.endsWith('.pdf')).length;
+            if (n !== 3) throw new Error(`${n} files instead of 3`);
+        },
+    });
+    await pdfTool('Rotate', 'rotate', textPdf, {
+        prepare: async (p) => {
+            await p.waitForSelector('#rotate-all-right-btn', { state: 'visible', timeout: 30000 });
+            await p.click('#rotate-all-right-btn');
+        },
+        expect: async (out) => {
+            const info = await pdfInfo(out.bytes);
+            if (!info.rotations.every((r) => r % 360 === 90)) throw new Error(`rotations: ${info.rotations.join(', ')}`);
+        },
+    });
+    await pdfTool('Move, copy or delete pages', 'duplicate-organize', textPdf, {
+        prepare: (p) => p.waitForSelector('#page-grid > *', { timeout: 30000 }),
+        expect: pagesShouldBe(3),
+    });
+    await pdfTool('Add a blank page', 'add-blank-page', textPdf, { prepare: (p) => p.fill('#page-number', '1'), expect: pagesShouldBe(4) });
+    await pdfTool('Reverse the order', 'reverse-pages', textPdf, {
+        expect: async (out) => {
+            const text = await pdfText(out.bytes);
+            if (text.indexOf('THIRD') > text.indexOf('FIRST')) throw new Error('the order did not change');
+        },
+    });
+    await pdfTool('Page numbers', 'add-page-numbers', textPdf, {
+        expect: async (out) => {
+            const text = await pdfText(out.bytes);
+            if (!/\b3\b/.test(text)) throw new Error('no page number 3 in the result');
+        },
+    });
+    await pdfTool('Header & footer', 'add-header-footer', textPdf, { prepare: (p) => p.fill('#header-center', 'HEADER-CHECK'), expect: textShouldHave('HEADER-CHECK') });
+    await pdfTool('Watermark', 'add-watermark', textPdf, { prepare: (p) => p.fill('#watermark-text', 'WATERMARK-CHECK'), expect: textShouldHave('WATERMARK-CHECK') });
+    await pdfTool('Make all pages the same size', 'fix-dimensions', changedPdf, {
+        prepare: (p) => p.selectOption('#target-size', 'Letter'),
+        expect: async (out) => {
+            const [w, h] = (await pdfInfo(out.bytes)).boxes[0];
+            if (w !== 612 || h !== 792) throw new Error(`page is ${w} x ${h}, not Letter`);
+        },
+    });
+    await pdfTool('JPG, PNG or WebP to PDF', 'image-to-pdf', scanPng, { expect: pagesShouldBe(1) });
+    await pdfTool('SVG to PDF', 'svg-to-pdf', svg, { expect: pagesShouldBe(1) });
+    await pdfTool('BMP to PDF', 'bmp-to-pdf', bmp, { expect: pagesShouldBe(1) });
+    await pdfTool('Word to PDF', 'word-to-pdf', docx, { expect: textShouldHave('WORD-HEADING-CHECK', 'The tenant pays rent') });
+    await pdfTool('Text to PDF', 'txt-to-pdf', null, { prepare: (p) => p.fill('#text-input', 'TEXT-TOOL-CHECK line one'), expect: textShouldHave('TEXT-TOOL-CHECK') });
+    await pdfTool('Markdown to PDF', 'md-to-pdf', null, {
+        prepare: (p) => p.fill('#md-input', '# MD-HEADING-CHECK\n\nSome **bold** words.\n\n- a list item'),
+        expect: textShouldHave('MD-HEADING-CHECK', 'a list item'),
+    });
+    await pdfTool('PDF to text', 'pdf-to-markdown', textPdf, {
+        expect: async (out) => {
+            if (!out.bytes.toString('utf8').includes('FIRST PAGE')) throw new Error('the text is missing');
+        },
+    });
+    let encrypted = null;
+    await pdfTool('Add a password', 'encrypt', textPdf, {
+        prepare: (p) => p.fill('#password-input', 'pw-123'),
+        expect: async (out) => {
+            encrypted = save('locked.pdf', out.bytes);
+            let opened = true;
+            try {
+                await PDFDocument.load(out.bytes);
+            } catch {
+                opened = false;
+            }
+            if (opened) throw new Error('the file opens without a password');
+        },
+    });
+    if (encrypted) {
+        await pdfTool('Remove a password', 'decrypt', encrypted, {
+            prepare: (p) => p.fill('#password-input', 'pw-123'),
+            expect: textShouldHave('FIRST PAGE'),
+        });
+    }
+    await pdfTool('Limit printing, copying or editing', 'change-permissions', textPdf, {
+        prepare: async (p) => {
+            await p.fill('#new-owner-password', 'owner-123');
+            await p.uncheck('#allow-copying');
+        },
+        expect: textShouldHave('FIRST PAGE'),
+    });
+    await pdfTool('Flatten', 'flatten', textPdf, { expect: pagesShouldBe(3) });
+    await pdfTool('Remove comments and highlights', 'remove-annotations', editorPdf, {
+        expect: async (out) => {
+            const info = await pdfInfo(out.bytes);
+            if (info.annots[0]) throw new Error(`${info.annots[0]} left on page 1`);
+        },
+    });
+    await pdfTool('Remove hidden details', 'remove-metadata', textPdf, { expect: pagesShouldBe(3) });
+    await pdfTool("Change title or author", 'edit-metadata', textPdf, {
+        prepare: (p) => p.fill('#meta-title', 'TITLE-CHECK'),
+        expect: async (out) => {
+            const { title } = await pdfInfo(out.bytes);
+            if (title !== 'TITLE-CHECK') throw new Error(`title is "${title}"`);
+        },
+    });
+    await check('Tools', 'See hidden details', async () => {
+        const page = await openTool('view-metadata', textPdf);
+        await page.waitForSelector('#metadata-results:not(.hidden)', { timeout: 30000 });
+        await page.close();
+    });
+    await check('Tools', 'See page sizes', async () => {
+        const page = await openTool('page-dimensions', textPdf);
+        await page.waitForFunction(() => document.querySelectorAll('#dimensions-table-body tr').length >= 3, null, { timeout: 30000 });
         await page.close();
     });
 

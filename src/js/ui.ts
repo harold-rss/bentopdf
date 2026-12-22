@@ -978,7 +978,7 @@ compress: () => `
     `,
     'md-to-pdf': () => `
         <h2 class="text-2xl font-bold text-white mb-4">Markdown to PDF</h2>
-        <p class="mb-6 text-gray-400">Write in Markdown, select your formatting options, and get a high-quality, multi-page PDF. <br><strong class="text-gray-300">Note:</strong> Images linked from the web (e.g., https://...) require an internet connection to be rendered.</p>
+        <p class="mb-6 text-gray-400">Type or paste Markdown. Headings, lists, quotes, code and <strong>bold</strong> or <em>italic</em> words become a PDF with real text.</p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div>
                 <label for="page-format" class="block mb-2 text-sm font-medium text-gray-300">Page Format</label>
@@ -1445,7 +1445,7 @@ compress: () => `
 
     'word-to-pdf': () => `
         <h2 class="text-2xl font-bold text-white mb-4">Word to PDF Converter</h2>
-        <p class="mb-6 text-gray-400">Upload a .docx file to convert it into a high-quality PDF with selectable text. Complex layouts may not be perfectly preserved.</p>
+        <p class="mb-6 text-gray-400">Turns a Word (.docx) document into a PDF with real text: headings, paragraphs, lists and tables. Pictures and the exact page layout are not kept.</p>
         
         <div id="file-input-wrapper">
              <div class="relative flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-600 rounded-xl cursor-pointer bg-gray-900 hover:bg-gray-700">
@@ -1459,7 +1459,7 @@ compress: () => `
         </div>
         
         <div id="file-display-area" class="mt-4 space-y-2"></div>
-        <button id="process-btn" class="btn-gradient w-full mt-6" disabled>Preview & Convert</button>
+        <button id="process-btn" class="btn-gradient w-full mt-6" disabled>Convert to PDF</button>
     `,
 
     'sign-pdf': () => `
@@ -1583,28 +1583,28 @@ compress: () => `
             <div class="space-y-3 p-4 bg-gray-900 rounded-lg border border-gray-700">
                 <div class="border-b border-gray-700 pb-2">
                     <label class="flex items-center gap-2 font-semibold text-white cursor-pointer">
-                        <input type="checkbox" id="select-all-annotations" class="w-4 h-4 rounded text-indigo-600 bg-gray-700 border-gray-600">
+                        <input type="checkbox" id="select-all-annotations" checked class="w-4 h-4 rounded text-indigo-600 bg-gray-700 border-gray-600">
                         Select / Deselect All
                     </label>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 pt-2">
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Highlight"> Highlight</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="StrikeOut"> Strikeout</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Underline"> Underline</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Ink"> Ink / Draw</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Polygon"> Polygon</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Square"> Square</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Circle"> Circle</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Line"> Line / Arrow</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="PolyLine"> Polyline</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Link"> Link</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Text"> Text (Note)</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="FreeText"> Free Text</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Popup"> Popup / Comment</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Squiggly"> Squiggly</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Stamp"> Stamp</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="Caret"> Caret</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" value="FileAttachment"> File Attachment</label>    
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Highlight"> Highlight</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="StrikeOut"> Strikeout</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Underline"> Underline</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Ink"> Ink / Draw</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Polygon"> Polygon</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Square"> Square</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Circle"> Circle</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Line"> Line / Arrow</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="PolyLine"> Polyline</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Link"> Link</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Text"> Text (Note)</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="FreeText"> Free Text</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Popup"> Popup / Comment</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Squiggly"> Squiggly</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Stamp"> Stamp</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="Caret"> Caret</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="annot-checkbox" checked value="FileAttachment"> File Attachment</label>    
                 </div>
             </div>
         </div>
