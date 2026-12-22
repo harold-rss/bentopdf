@@ -354,9 +354,11 @@ try {
         await editor.getByRole('button', { name: 'Rectangle' }).first().click();
         await editor.waitForTimeout(300);
         if (!(await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`))) throw new Error('the Rectangle tool did not turn on');
+        await pageArea.scrollIntoViewIfNeeded();
         const box = await pageArea.boundingBox();
-        const x = box.x + box.width * 0.8;
-        const y = box.y + Math.min(box.height * 0.9, 500);
+        // A blank spot near the top right of page 1, inside the window.
+        const x = box.x + box.width * 0.85;
+        const y = box.y + Math.min(box.height * 0.08, 60);
         const under = await describePoint(editor, x, y);
         await recordEvents(editor);
         await editor.mouse.click(x, y, { button: 'right' });
@@ -370,6 +372,7 @@ try {
         await editor.keyboard.press('Escape');
         await editor.evaluate(`${cap('annotation')}.setActiveTool(null)`);
         await editor.waitForTimeout(300);
+        await pageArea.scrollIntoViewIfNeeded();
         const box = await pageArea.boundingBox();
         // The link sits at x 66-330, y 590-630 (from the bottom) on a 612 x 792 page.
         const x = box.x + box.width * (200 / 612);
@@ -389,9 +392,20 @@ try {
         await shot(editor, '11-editor-after-link');
         if (current !== 3) {
             const nav = await editor.evaluate(() => window.__nav.join(' '));
+            const links = await editor.evaluate(`(() => {
+                const a = ${cap('annotation')};
+                const docs = a.getState?.() ?? {};
+                const objs = Object.values(docs.byUid ?? {}).map((t) => t.object).filter((o) => o && 'target' in o);
+                const tools = (a.getTools?.() ?? []).filter((t) => /link/i.test(t.id)).map((t) => t.id + '[' + (t.categories ?? []).join(',') + ']');
+                return JSON.stringify({
+                    locked: a.getLocked?.(),
+                    linkTools: tools,
+                    links: objs.map((o) => ({ type: o.type, page: o.pageIndex, rect: o.rect, interactive: a.isAnnotationInteractive?.(o), target: o.target?.type })),
+                });
+            })()`);
             const events = await editor.evaluate(() => window.__events.join(' '));
             throw new Error(
-                `view on page ${current}, not 3 (box ${Math.round(box.width)}x${Math.round(box.height)}; page rect ${pageRect}; under: ${under}; nav: ${nav || 'none'}; events: ${events})`
+                `view on page ${current}, not 3 (box ${Math.round(box.width)}x${Math.round(box.height)}; page rect ${pageRect}; under: ${under}; nav: ${nav || 'none'}; links: ${links}; events: ${events})`
             );
         }
         await editor.evaluate(`${cap('scroll')}.scrollToPage({ pageNumber: 1, behavior: 'instant' })`);
