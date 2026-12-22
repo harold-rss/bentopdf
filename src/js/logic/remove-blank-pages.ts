@@ -107,7 +107,10 @@ async function updateAnalysisUI() {
 
 export async function setupRemoveBlankPagesTool() {
     await analyzePages();
-    document.getElementById('sensitivity-slider').addEventListener('input', updateAnalysisUI);
+    // Assigned, not added, so opening the tool again doesn't stack handlers;
+    // the screen may also have been left while the analysis ran.
+    const slider = document.getElementById('sensitivity-slider');
+    if (slider) slider.oninput = updateAnalysisUI;
 }
 
 export async function removeBlankPages() {
