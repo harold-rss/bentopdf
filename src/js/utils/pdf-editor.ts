@@ -135,12 +135,34 @@ async function simplifyEditor(container: any, target: HTMLElement) {
             if (uiScope()?.isModalOpen?.() || (uiScope()?.getOpenMenus?.() ?? []).length) return;
             if (anythingActive()) leaveAllModes();
         });
-        // Right-click leaves the tool instead of opening the browser menu.
-        target.addEventListener('contextmenu', (event) => {
-            if (current !== container || !anythingActive()) return;
-            event.preventDefault();
-            leaveAllModes();
-        });
+        // Right-click leaves the tool instead of opening the browser menu or
+        // starting a shape. Listened for on the way in (capture), because the
+        // editor's own drawing handlers can stop the event before it bubbles.
+        let leftByRightClick = false;
+        target.addEventListener(
+            'pointerdown',
+            (event) => {
+                if (event.button !== 2 || current !== container || !anythingActive()) return;
+                event.preventDefault();
+                event.stopPropagation();
+                leftByRightClick = true;
+                leaveAllModes();
+            },
+            true
+        );
+        target.addEventListener(
+            'contextmenu',
+            (event) => {
+                if (current !== container) return;
+                if (leftByRightClick || anythingActive()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    leftByRightClick = false;
+                    leaveAllModes();
+                }
+            },
+            true
+        );
 
         // One tool at a time.
         annotation?.onActiveToolChange?.((event: any) => {

@@ -85,8 +85,9 @@ async function displayPageAsImage(num: any) {
 
             updatePageInfo();
             enableControls();
+            const status = document.getElementById('status');
+            if (status) status.textContent = 'Drag the box to choose what to keep, then press Crop & Download.';
             hideLoader();
-            showAlert('Ready', 'Please select an area to crop.');
         };
     } catch (error) {
         console.error("Error rendering page:", error);

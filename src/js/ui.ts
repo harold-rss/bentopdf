@@ -501,7 +501,7 @@ export const toolTemplates = {
     'scan-to-pdf': () => `
         <h2 class="text-2xl font-bold text-white mb-4">Scan to PDF</h2>
         <p class="mb-6 text-gray-400">Use your device's camera to scan documents and save them as a PDF. On desktop, this will open a file picker.</p>
-        ${createFileInputHTML({ accept: 'image/*' })}
+        ${createFileInputHTML({ multiple: true, accept: 'image/*', showControls: true })}
         <div id="file-display-area" class="mt-4 space-y-2"></div>
         <button id="process-btn" class="btn-gradient w-full mt-6">Create PDF from Scans</button>
     `,

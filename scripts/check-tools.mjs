@@ -134,8 +134,8 @@ function png(width, height, pixel) {
 // A "photo of a paper page": white with a dark block of "text".
 const paper = (x, y) => (x > 40 && x < 360 && y > 60 && y < 120 ? [20, 20, 20] : [250, 250, 245]);
 
-function makePng() {
-    const file = join(work, 'scan.png');
+function makePng(name = 'scan.png') {
+    const file = join(work, name);
     writeFileSync(file, png(400, 560, paper));
     return file;
 }
@@ -332,12 +332,17 @@ try {
     await check('Editor', 'Right-click leaves the Rectangle tool', async () => {
         await editor.getByRole('button', { name: 'Rectangle' }).first().click();
         await editor.waitForTimeout(300);
+        if (!(await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`))) throw new Error('the Rectangle tool did not turn on');
         const box = await pageArea.boundingBox();
         await editor.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.9, { button: 'right' });
         await editor.waitForTimeout(300);
         if (await editor.evaluate(`!!${cap('annotation')}.getActiveTool()`)) throw new Error('still in the Rectangle tool after right-click');
     });
     await check('Editor', 'Contents link jumps to its page in one click', async () => {
+        // Start with no tool on, as a reader would.
+        await editor.keyboard.press('Escape');
+        await editor.evaluate(`${cap('annotation')}.setActiveTool(null)`);
+        await editor.waitForTimeout(300);
         const box = await pageArea.boundingBox();
         // The link sits at x 66-330, y 590-630 (from the bottom) on a 612 x 792 page.
         await editor.mouse.click(box.x + box.width * (200 / 612), box.y + box.height * ((792 - 610) / 792));
@@ -437,6 +442,7 @@ try {
         const page = await openTool('cropper', textPdf);
         await page.waitForSelector('.cropper-container', { timeout: 30000 });
         await page.waitForTimeout(800);
+        await closeAlert(page);
         await shot(page, '22-tool-crop');
         const out = await runAndDownload(page, '#crop-button');
         const info = await pdfInfo(out.bytes);
@@ -450,6 +456,8 @@ try {
     await check('Tools', 'Crop (flatten mode)', async () => {
         const page = await openTool('cropper', textPdf);
         await page.waitForSelector('.cropper-container', { timeout: 30000 });
+        await page.waitForTimeout(800);
+        await closeAlert(page);
         await page.check('#destructive-crop-toggle');
         await page.check('#apply-to-all-toggle');
         const out = await runAndDownload(page, '#crop-button');
@@ -500,12 +508,13 @@ try {
             }
         });
     }
-    await check('Tools', 'Scan to PDF (from a photo)', async () => {
+    await check('Tools', 'Scan to PDF (two photos)', async () => {
         const page = await openTool('scan-to-pdf', scanPng);
+        await page.setInputFiles('#file-input', makePng('scan-2.png'));
         const out = await runAndDownload(page);
         const info = await pdfInfo(out.bytes);
         await page.close();
-        if (info.pages !== 1) throw new Error(`${info.pages} pages`);
+        if (info.pages !== 2) throw new Error(`${info.pages} pages for 2 photos`);
     });
     await check('Tools', 'TIFF to PDF', async () => {
         const page = await openTool('tiff-to-pdf', scanTiff);

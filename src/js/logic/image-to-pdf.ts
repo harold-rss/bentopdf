@@ -81,11 +81,15 @@ export async function imageToPdf() {
     showLoader('Converting images to PDF...');
     try {
         const pdfDoc = await PDFLibDocument.create();
+        // Images to PDF lets you drag the pictures into order; Scan to PDF
+        // has no such list and keeps the order the photos were taken in.
         const imageList = document.getElementById('image-list');
-        const sortedFiles = Array.from(imageList.children)
-            // By position, so two images with the same name both go in.
-            .map(li => state.files[Number((li as HTMLElement).dataset.fileIndex)])
-            .filter(Boolean);
+        const sortedFiles = imageList
+            ? Array.from(imageList.children)
+                  // By position, so two images with the same name both go in.
+                  .map(li => state.files[Number((li as HTMLElement).dataset.fileIndex)])
+                  .filter(Boolean)
+            : [...state.files];
 
         for (const file of sortedFiles) {
             const fileBuffer = await readFileAsArrayBuffer(file);
