@@ -1,0 +1,66 @@
+name: Tool checks (browser)
+
+# Runs every tool that needs a real browser (editor, compress, crop, compare,
+# PDF to images, OCR and more) on generated files in Chromium, checks the
+# files they produce, and saves screenshots of the main screens. A failing
+# tool shows in the run's summary and in the "tool-checks" artifact; it does
+# not fail the run. Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "claude/**"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/**"
+      - "*.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - ".github/workflows/tool-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web app dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Install the test browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Check the app works with no internet
+        continue-on-error: true
+        env:
+          CHECK_OFFLINE_SCREENSHOTS: ${{ github.workspace }}/tool-checks/offline
+        run: node scripts/check-offline.mjs
+
+      - name: Run every browser tool on test files
+        run: node scripts/check-tools.mjs
+
+      - name: Upload the report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tool-checks
+          path: tool-checks
+          if-no-files-found: ignore
+          retention-days: 14

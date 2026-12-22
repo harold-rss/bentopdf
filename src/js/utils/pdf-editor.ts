@@ -80,6 +80,9 @@ async function watchForChanges(container: any) {
         });
         capability(registry, 'form')?.onFieldValueChange?.(changed);
         guardDownload(registry);
+        // Only for the automated tool checks (scripts/check-tools.mjs), which
+        // set this flag before the page loads. Never set in the app itself.
+        if ((window as any).__PURPLEPDF_TEST__) (window as any).__purplepdfEditor = { registry, getBytes: getEditorPdfBytes };
         window.dispatchEvent(new CustomEvent('pdf-editor:ready'));
     } catch (err) {
         console.error(err);
